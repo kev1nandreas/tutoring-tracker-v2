@@ -45,7 +45,8 @@ func (f *fakeRepo) FindByID(id uuid.UUID) (*entity.Submission, error) {
 	}
 	return nil, gorm.ErrRecordNotFound
 }
-func (f *fakeRepo) Update(*entity.Submission) error { return nil }
+func (f *fakeRepo) UsedFileKeys([]string) (map[string]bool, error) { return map[string]bool{}, nil }
+func (f *fakeRepo) Update(*entity.Submission) error                { return nil }
 func (f *fakeRepo) Create(s *entity.Submission) error {
 	s.ID = uuid.New()
 	f.subs = append(f.subs, s)
@@ -63,6 +64,9 @@ func (fakeStore) PresignedDownload(context.Context, string, string, string, bool
 	return "http://x", nil
 }
 func (fakeStore) Remove(context.Context, string) error { return nil }
+func (fakeStore) ListOlderThan(context.Context, string, time.Time) ([]string, error) {
+	return nil, nil
+}
 
 func newTestUsecase(info repository.MeetingInfo) (*submissionUsecase, *fakeRepo, uuid.UUID) {
 	info.ID = uuid.New()

@@ -31,6 +31,8 @@ type SubmissionRepository interface {
 	IsAcceptedStudent(tutorialID, userID uuid.UUID) (bool, error)
 	// FindByMeetingAndUser returns the user's submission, or gorm.ErrRecordNotFound.
 	FindByMeetingAndUser(meetingID, userID uuid.UUID) (*entity.Submission, error)
+	// UsedFileKeys returns those of keys that a submission still points at.
+	UsedFileKeys(keys []string) (map[string]bool, error)
 	FindByID(id uuid.UUID) (*entity.Submission, error)
 	Update(submission *entity.Submission) error
 	Create(submission *entity.Submission) error

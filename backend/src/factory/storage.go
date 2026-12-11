@@ -172,3 +172,17 @@ func (s *Storage) GetObject(ctx context.Context, objectKey string) (io.ReadClose
 	}
 	return obj, nil
 }
+
+// ListOlderThan lists the keys under prefix that were last changed before the cutoff.
+func (s *Storage) ListOlderThan(ctx context.Context, prefix string, cutoff time.Time) ([]string, error) {
+	var keys []string
+	for o := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+		if o.Err != nil {
+			return nil, o.Err
+		}
+		if o.LastModified.Before(cutoff) {
+			keys = append(keys, o.Key)
+		}
+	}
+	return keys, nil
+}

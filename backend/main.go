@@ -171,6 +171,10 @@ func main() {
 		}
 	}()
 
+	// Submission files that nothing points at (never submitted, failed deletes) are removed.
+	submissionUsecase := submissionFactory.NewSubmissionUsecase(db, storage)
+	submissionFactory.StartSweeper(workerCtx, submissionUsecase, 6*time.Hour)
+
 	// Initialize module usecases and handlers via factories
 	handlers := &handler.Handlers{
 		Role:       handler.NewRoleHandler(roleFactory.NewRoleUsecase(db)),
@@ -183,7 +187,7 @@ func main() {
 			config.GetEnvString("PERSONAL_WEBSITE_API_KEY", ""),
 		))),
 		PendingValidation: handler.NewPendingValidationHandler(pendingValidationFactory.NewPendingValidationUsecase(db, notificationUsecase)),
-		Submission:        handler.NewSubmissionHandler(submissionFactory.NewSubmissionUsecase(db, storage)),
+		Submission:        handler.NewSubmissionHandler(submissionUsecase),
 		Notification:      handler.NewNotificationHandler(notificationUsecase),
 		Job:               handler.NewJobHandler(jobFactory.NewJobUsecase(db)),
 		Dashboard:         handler.NewDashboardHandler(dashboardFactory.NewDashboardUsecase(db, readCache)),

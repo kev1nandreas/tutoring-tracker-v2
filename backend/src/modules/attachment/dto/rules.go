@@ -103,6 +103,22 @@ func ContentTypeFor(attachmentType, fileName string) (string, error) {
 	return ct, nil
 }
 
+// ContentTypeByName picks the content type from a file name's extension alone, across
+// all categories, so a PDF or a picture is served as one wherever it was uploaded. It
+// refuses blocked extensions; an unknown extension is application/octet-stream.
+func ContentTypeByName(fileName string) (string, error) {
+	ext := Ext(fileName)
+	if ext == "" || blockedOther[ext] {
+		return "", fmt.Errorf("files of type %q are not allowed", ext)
+	}
+	for _, t := range []string{TypePicture, TypeBook, TypeVideo, TypePPT} {
+		if ct, ok := contentTypes[t][ext]; ok {
+			return ct, nil
+		}
+	}
+	return "application/octet-stream", nil
+}
+
 // CanOpenInline reports whether a stored file is served to be opened in the browser
 // rather than downloaded. It is always true: files are never forced to download. This is
 // safe because the content type is picked by the server from a fixed list (never by the

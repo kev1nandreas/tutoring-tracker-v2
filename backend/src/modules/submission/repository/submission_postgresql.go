@@ -133,3 +133,18 @@ func (r *submissionPostgresRepository) FindByMeetingAndUser(meetingID, userID uu
 	}
 	return &s, nil
 }
+
+func (r *submissionPostgresRepository) UsedFileKeys(keys []string) (map[string]bool, error) {
+	used := make(map[string]bool)
+	if len(keys) == 0 {
+		return used, nil
+	}
+	var found []string
+	if err := r.db.Model(&entity.Submission{}).Where("file_key IN ?", keys).Pluck("file_key", &found).Error; err != nil {
+		return nil, err
+	}
+	for _, k := range found {
+		used[k] = true
+	}
+	return used, nil
+}

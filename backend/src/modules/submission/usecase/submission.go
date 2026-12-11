@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -41,6 +42,8 @@ type ObjectStore interface {
 	StatSize(ctx context.Context, key string) (int64, error)
 	PresignedDownload(ctx context.Context, key, filename, contentType string, inline bool) (url string, err error)
 	Remove(ctx context.Context, key string) error
+	// ListOlderThan lists stored keys under prefix last changed before cutoff.
+	ListOlderThan(ctx context.Context, prefix string, cutoff time.Time) ([]string, error)
 }
 
 type submissionUsecase struct {
@@ -232,7 +235,7 @@ func (u *submissionUsecase) PrepareUpload(ctx context.Context, meetingID string,
 	if !info.AllowFile {
 		return nil, fmt.Errorf("%w: this homework does not take a file", ErrBadRequest)
 	}
-	contentType, err := attachmentDTO.ContentTypeFor(attachmentDTO.TypeOther, req.Name)
+	contentType, err := attachmentDTO.ContentTypeByName(req.Name)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadRequest, err)
 	}
@@ -255,7 +258,27 @@ func (u *submissionUsecase) PrepareUpload(ctx context.Context, meetingID string,
 }
 
 // Submit creates the caller's submission or, when it exists, replaces it.
-func (u *submissionUsecase) Submit(ctx context.Context, meetingID string, callerID uuid.UUID, role string, req dto.SubmitRequest) (*dto.SubmissionResponse, error) {
+func (u *submissionUsecase) Submit(ctx context.Context, meetingID string, callerID uuid.UUID, role string, req dto.SubmitRequest) (resp *dto.SubmissionResponse, err error) {
+	// a file that was uploaded for this attempt must not stay in storage if it fails, but
+	// the file of the current submission is never touched
+	defer func() {
+		if err == nil || req.File == nil {
+			return
+		}
+		mid, perr := uuid.Parse(meetingID)
+		if perr != nil || !strings.HasPrefix(req.File.Key, keyPrefix(mid, callerID)) || strings.Contains(req.File.Key, "..") {
+			return
+		}
+		cur, ferr := u.repo.FindByMeetingAndUser(mid, callerID)
+		if ferr != nil && !errors.Is(ferr, gorm.ErrRecordNotFound) {
+			return // cannot tell whether it is in use; the sweeper decides later
+		}
+		if ferr == nil && cur.FileKey == req.File.Key {
+			return
+		}
+		u.removeFile(ctx, req.File.Key)
+	}()
+
 	info, existing, err := u.openMeeting(meetingID, callerID, role)
 	if err != nil {
 		return nil, err
@@ -316,10 +339,10 @@ func (u *submissionUsecase) Submit(ctx context.Context, meetingID string, caller
 	}
 
 	if oldKey != "" && oldKey != sub.FileKey {
-		_ = u.store.Remove(ctx, oldKey) // best effort: the row no longer points at it
+		u.removeFile(ctx, oldKey) // the row no longer points at it
 	}
-	resp := dto.ToSubmissionResponse(*sub)
-	return &resp, nil
+	out := dto.ToSubmissionResponse(*sub)
+	return &out, nil
 }
 
 // checkUpload makes sure the key is one of this student's own and the file is really in storage.
@@ -327,7 +350,7 @@ func (u *submissionUsecase) checkUpload(ctx context.Context, meetingID, userID u
 	if !strings.HasPrefix(in.Key, keyPrefix(meetingID, userID)) || strings.Contains(in.Key, "..") {
 		return nil, fmt.Errorf("%w: invalid file key", ErrBadRequest)
 	}
-	contentType, err := attachmentDTO.ContentTypeFor(attachmentDTO.TypeOther, in.Key)
+	contentType, err := attachmentDTO.ContentTypeByName(in.Key)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadRequest, err)
 	}
@@ -339,7 +362,7 @@ func (u *submissionUsecase) checkUpload(ctx context.Context, meetingID, userID u
 		return nil, fmt.Errorf("could not check the file, please try again: %w", ErrStorage)
 	}
 	if size > MaxFileBytes {
-		_ = u.store.Remove(ctx, in.Key)
+		u.removeFile(ctx, in.Key)
 		return nil, fmt.Errorf("%w: the file is too large", ErrBadRequest)
 	}
 	return &entity.Submission{FileKey: in.Key, FileName: in.Name, FileContentType: contentType, FileSize: size}, nil
@@ -374,12 +397,17 @@ func (u *submissionUsecase) Download(ctx context.Context, id string, callerID uu
 		return nil, ErrSubmissionNotFound
 	}
 
-	inline := attachmentDTO.CanOpenInline(sub.FileContentType) // files always open in the browser, never download
-	link, err := u.store.PresignedDownload(ctx, sub.FileKey, sub.FileName, sub.FileContentType, inline)
+	// older rows were saved as octet-stream; the type is worked out again from the name
+	contentType := sub.FileContentType
+	if ct, err := attachmentDTO.ContentTypeByName(sub.FileKey); err == nil {
+		contentType = ct
+	}
+	inline := attachmentDTO.CanOpenInline(contentType) // files always open in the browser, never download
+	link, err := u.store.PresignedDownload(ctx, sub.FileKey, sub.FileName, contentType, inline)
 	if err != nil {
 		return nil, err
 	}
-	return &dto.DownloadResponse{URL: link, Name: sub.FileName, ContentType: sub.FileContentType, Inline: inline, ExpiresIn: int(u.downloadTTL.Seconds())}, nil
+	return &dto.DownloadResponse{URL: link, Name: sub.FileName, ContentType: contentType, Inline: inline, ExpiresIn: int(u.downloadTTL.Seconds())}, nil
 }
 
 // Delete withdraws a submission. Only its owner, and only while the deadline is open and
@@ -412,7 +440,7 @@ func (u *submissionUsecase) Delete(ctx context.Context, id string, callerID uuid
 		return err
 	}
 	if submission.FileKey != "" {
-		_ = u.store.Remove(ctx, submission.FileKey)
+		u.removeFile(ctx, submission.FileKey)
 	}
 	return nil
 }
@@ -448,4 +476,52 @@ func (u *submissionUsecase) RequestChanges(id string, callerID uuid.UUID, role s
 	}
 	resp := dto.ToSubmissionResponse(*submission)
 	return &resp, nil
+}
+
+// removeFile deletes a stored file. A failure is logged, not returned: the database no
+// longer points at the file, and SweepOrphans removes it later.
+func (u *submissionUsecase) removeFile(ctx context.Context, key string) {
+	if err := u.store.Remove(ctx, key); err != nil {
+		log.Printf("submission: could not remove stored file %q (the sweeper will retry): %v", key, err)
+	}
+}
+
+// orphanAge is how old an unreferenced upload must be before it is removed: well past the
+// upload link's lifetime, so a file still being submitted is never taken away.
+const orphanAge = time.Hour
+
+// SweepOrphans removes submission files that no submission points at: uploads that were
+// never submitted, and deletions that failed. It returns how many it removed.
+func (u *submissionUsecase) SweepOrphans(ctx context.Context) (int, error) {
+	keys, err := u.store.ListOlderThan(ctx, "meetings/", u.now().Add(-orphanAge))
+	if err != nil {
+		return 0, err
+	}
+	var candidates []string
+	for _, k := range keys {
+		if strings.Contains(k, "/submissions/") {
+			candidates = append(candidates, k)
+		}
+	}
+
+	removed := 0
+	const batch = 200
+	for i := 0; i < len(candidates); i += batch {
+		end := min(i+batch, len(candidates))
+		used, err := u.repo.UsedFileKeys(candidates[i:end])
+		if err != nil {
+			return removed, err
+		}
+		for _, k := range candidates[i:end] {
+			if used[k] {
+				continue
+			}
+			if err := u.store.Remove(ctx, k); err != nil {
+				log.Printf("submission sweep: could not remove %q: %v", k, err)
+				continue
+			}
+			removed++
+		}
+	}
+	return removed, nil
 }
