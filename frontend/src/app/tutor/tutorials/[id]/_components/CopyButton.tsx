@@ -2,8 +2,8 @@
 
 import { Check, Copy, type LucideIcon } from "lucide-react";
 import * as React from "react";
-import toast from "react-hot-toast";
 import Button from "@/components/button/Button";
+import toast from "@/lib/toast";
 
 type Props = {
 	/** Builds the text at click time, so it can use window.location.origin. */

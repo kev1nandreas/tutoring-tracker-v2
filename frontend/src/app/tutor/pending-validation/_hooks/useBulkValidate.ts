@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import toast from "@/lib/toast";
 import { validateStudents } from "@/services/api/main/student";
 import type { ValidateAction } from "@/types/student";
 

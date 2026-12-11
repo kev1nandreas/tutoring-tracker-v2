@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
 import { ApiError } from "@/lib/errors";
+import toast from "@/lib/toast";
 import {
 	fetchMeeting,
 	type HomeworkSettingsPatch,

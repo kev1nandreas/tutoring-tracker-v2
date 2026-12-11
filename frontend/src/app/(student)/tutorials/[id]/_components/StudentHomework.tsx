@@ -3,10 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Lock, Paperclip, Pencil, Trash2, X } from "lucide-react";
 import * as React from "react";
-import toast from "react-hot-toast";
 import Button from "@/components/button/Button";
 import { formatBytes } from "@/lib/helper";
 import { openInNewTab } from "@/lib/openInTab";
+import toast from "@/lib/toast";
 import { uploadToStorage } from "@/lib/uploadToStorage";
 import {
 	deleteSubmission,

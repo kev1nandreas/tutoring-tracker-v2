@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import toast from "react-hot-toast";
 import { attachmentsKey } from "@/hooks/useMeetingAttachments";
 import { withRetry } from "@/lib/retry";
+import toast from "@/lib/toast";
 import { UploadError, uploadToStorage } from "@/lib/uploadToStorage";
 import {
 	completeUploads,

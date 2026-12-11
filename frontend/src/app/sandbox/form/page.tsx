@@ -5,7 +5,6 @@ import Stack from "@mui/material/Stack";
 import { useMutation } from "@tanstack/react-query";
 import * as React from "react";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
-import toast from "react-hot-toast";
 import { z } from "zod";
 import Button from "@/components/button/Button";
 import ConfirmationDialog from "@/components/dialog/ConfirmationDialog";
@@ -14,6 +13,7 @@ import SelectInput from "@/components/form/SelectInput";
 import TextArea from "@/components/form/TextArea";
 import UploadFile from "@/components/form/UploadFile";
 import api from "@/lib/api";
+import toast from "@/lib/toast";
 import type { ApiError, ApiResponse } from "@/types/api";
 
 const sandboxFormSchema = z.object({

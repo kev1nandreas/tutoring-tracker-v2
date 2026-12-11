@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import toast from "react-hot-toast";
 import { openInNewTab } from "@/lib/openInTab";
+import toast from "@/lib/toast";
 import { fetchAttachmentDownload } from "@/services/api/main/attachment";
 import type { Attachment } from "@/types/attachment";
 

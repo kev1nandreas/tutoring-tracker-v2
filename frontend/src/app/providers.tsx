@@ -1,5 +1,7 @@
 "use client";
 
+import { HeroUIProvider } from "@heroui/system";
+import { ToastProvider } from "@heroui/toast";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
@@ -9,7 +11,6 @@ import {
 	type QueryOptions,
 } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Toaster } from "react-hot-toast";
 
 import api from "@/lib/api";
 import muiTheme from "@/lib/muiTheme";
@@ -28,8 +29,14 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 			<ThemeProvider theme={muiTheme}>
 				<CssBaseline />
 				<QueryClientProvider client={queryClient}>
-					<Toaster position="top-center" />
-					<NuqsAdapter>{children}</NuqsAdapter>
+					<HeroUIProvider>
+						<ToastProvider
+							placement="top-right"
+							maxVisibleToasts={4}
+							toastOffset={80}
+						/>
+						<NuqsAdapter>{children}</NuqsAdapter>
+					</HeroUIProvider>
 				</QueryClientProvider>
 			</ThemeProvider>
 		</AppRouterCacheProvider>

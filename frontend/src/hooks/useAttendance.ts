@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import toast from "react-hot-toast";
 import { ApiError } from "@/lib/errors";
 import { withRetry } from "@/lib/retry";
+import toast from "@/lib/toast";
 import { UploadError, uploadToStorage } from "@/lib/uploadToStorage";
 import { isTransient } from "@/services/api/main/attachment";
 import {

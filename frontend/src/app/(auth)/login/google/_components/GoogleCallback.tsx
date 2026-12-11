@@ -3,10 +3,10 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSession, signOut } from "next-auth/react";
 import * as React from "react";
-import toast from "react-hot-toast";
 import useAuthStore from "@/app/stores/useAuthStore";
 import Button from "@/components/button/Button";
 import Typography from "@/components/Typography";
+import toast from "@/lib/toast";
 import { homeForRole, PATH } from "@/shared/path";
 
 /**

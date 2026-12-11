@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FileText, MessageSquareWarning, Pencil } from "lucide-react";
 import * as React from "react";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
-import toast from "react-hot-toast";
 import Button from "@/components/button/Button";
 import Input from "@/components/form/Input";
 import LabelText from "@/components/form/LabelText";
@@ -12,6 +11,7 @@ import TextArea from "@/components/form/TextArea";
 import clsxm from "@/lib/clsxm";
 import { formatBytes, getInitials } from "@/lib/helper";
 import { openInNewTab } from "@/lib/openInTab";
+import toast from "@/lib/toast";
 import { fetchSubmissionDownload } from "@/services/api/main/submission";
 import {
 	fileLinks,

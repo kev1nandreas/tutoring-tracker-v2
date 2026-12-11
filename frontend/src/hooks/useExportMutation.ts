@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import toast from "@/lib/toast";
 import { type DownloadResult, download } from "@/services/api/main/call";
 
 type ExportParams = Record<string, unknown>;

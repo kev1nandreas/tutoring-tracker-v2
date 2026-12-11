@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
 import useAuthStore from "@/app/stores/useAuthStore";
 import { getToken } from "@/lib/cookies";
+import toast from "@/lib/toast";
 import {
 	fetchMe,
 	saveProfile,

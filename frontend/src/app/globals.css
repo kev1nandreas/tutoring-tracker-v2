@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @config "../../tailwind.config.ts";
+@plugin "./hero.ts";
+@source "../../node_modules/@heroui/theme/dist/components/toast.{js,mjs}";
 
 /* Tailwind v4 gives buttons the default cursor; everything clickable shows a pointer. */
 @layer base {

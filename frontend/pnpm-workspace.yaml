@@ -1,4 +1,5 @@
 allowBuilds:
+  '@heroui/shared-utils': false
   '@tailwindcss/oxide': false
   sharp: false
   unrs-resolver: false
