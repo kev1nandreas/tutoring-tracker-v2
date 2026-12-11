@@ -1,11 +1,5 @@
-import CloseIcon from "@mui/icons-material/Close";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import IconButton from "@mui/material/IconButton";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
+import { AlertTriangle, HelpCircle, X } from "lucide-react";
 import Button from "@/components/button/Button";
 
 export default function ConfirmationDialog({
@@ -13,8 +7,8 @@ export default function ConfirmationDialog({
 	setIsOpen,
 	message,
 	onConfirm,
-	confirmLabel = "Ya",
-	cancelLabel = "Tidak",
+	confirmLabel = "Confirm",
+	cancelLabel = "Cancel",
 	confirmVariant = "brand",
 }: {
 	isOpen: boolean;
@@ -25,6 +19,9 @@ export default function ConfirmationDialog({
 	cancelLabel?: string;
 	confirmVariant?: "brand" | "red";
 }) {
+	const danger = confirmVariant === "red";
+	const Icon = danger ? AlertTriangle : HelpCircle;
+
 	return (
 		<Dialog
 			open={isOpen}
@@ -32,24 +29,32 @@ export default function ConfirmationDialog({
 			maxWidth="xs"
 			fullWidth
 		>
-			<IconButton
-				aria-label="Close"
+			<button
+				type="button"
 				onClick={() => setIsOpen(false)}
-				sx={{ position: "absolute", right: 8, top: 8, color: "grey.500" }}
+				aria-label="Close"
+				className="absolute top-3 right-3 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-brand-600"
 			>
-				<CloseIcon fontSize="small" />
-			</IconButton>
+				<X size={18} aria-hidden />
+			</button>
 
-			<DialogContent sx={{ pt: 5 }}>
-				<Stack spacing={2} sx={{ alignItems: "center" }}>
-					<WarningAmberIcon sx={{ fontSize: 50, color: "#ffbf00" }} />
-					<Typography align="center" sx={{ fontWeight: 500, fontSize: 18 }}>
-						{message}
-					</Typography>
-				</Stack>
-			</DialogContent>
+			<div className="flex flex-col items-center px-6 pt-8 pb-2 text-center">
+				<span
+					aria-hidden
+					className={
+						danger
+							? "flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-600 ring-8 ring-red-50/60"
+							: "flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-8 ring-brand-50/60"
+					}
+				>
+					<Icon size={26} />
+				</span>
+				<p className="mt-5 text-base leading-relaxed font-medium break-words text-gray-900">
+					{message}
+				</p>
+			</div>
 
-			<DialogActions sx={{ justifyContent: "center", pb: 3, gap: 2 }}>
+			<div className="grid grid-cols-2 gap-3 px-6 pt-4 pb-6">
 				<Button onClick={() => setIsOpen(false)} variant="outline">
 					{cancelLabel}
 				</Button>
@@ -62,7 +67,7 @@ export default function ConfirmationDialog({
 				>
 					{confirmLabel}
 				</Button>
-			</DialogActions>
+			</div>
 		</Dialog>
 	);
 }

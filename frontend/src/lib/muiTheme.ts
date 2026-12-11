@@ -86,6 +86,64 @@ const muiTheme = createTheme({
 		MuiTextField: { defaultProps: { size: "small", fullWidth: true } },
 		MuiFormControl: { defaultProps: { size: "small", fullWidth: true } },
 		MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 8 } } },
+		// Every dialog in the app: rounded card, soft shadow, dimmed and blurred backdrop.
+		MuiDialog: {
+			styleOverrides: {
+				root: {
+					"& .MuiBackdrop-root": {
+						backgroundColor: "rgba(15, 23, 42, 0.45)",
+						backdropFilter: "blur(3px)",
+					},
+				},
+				paper: {
+					borderRadius: 20,
+					border: "1px solid #E5E7EB",
+					boxShadow:
+						"0 24px 48px -12px rgba(15, 23, 42, 0.25), 0 8px 16px -8px rgba(15, 23, 42, 0.12)",
+					// keep a gutter on phones instead of touching the screen edge
+					margin: 16,
+					maxHeight: "calc(100% - 32px)",
+				},
+				paperFullWidth: { width: "calc(100% - 32px)" },
+			},
+		},
+		MuiDialogTitle: {
+			styleOverrides: {
+				root: {
+					padding: "20px 24px 16px",
+					fontSize: 18,
+					fontWeight: 600,
+					lineHeight: 1.35,
+					color: "#111827",
+					borderBottom: "1px solid #F3F4F6",
+					overflowWrap: "anywhere",
+				},
+			},
+		},
+		MuiDialogContent: {
+			styleOverrides: {
+				root: {
+					padding: "20px 24px",
+					// the title has a divider, so the first field needs its own top space
+					".MuiDialogTitle-root + &": { paddingTop: 20 },
+				},
+			},
+		},
+		MuiDialogActions: {
+			styleOverrides: {
+				root: {
+					padding: "14px 24px 20px",
+					gap: 8,
+					// stack the buttons on narrow screens so none is squeezed
+					"@media (max-width:480px)": {
+						flexDirection: "column-reverse",
+						alignItems: "stretch",
+						"& > :not(style) ~ :not(style)": { marginLeft: 0 },
+						"& > *": { width: "100%" },
+					},
+				},
+			},
+		},
 	},
 });
 
