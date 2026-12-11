@@ -171,6 +171,35 @@ func (h *SubmissionHandler) DeleteSubmission(c *gin.Context) {
 	}.Send(c)
 }
 
+// RequestChanges godoc
+// @Summary Ask the student for changes
+// @Description Reopens the submission for its student, even after the deadline or a grade, and clears the grade. Only the tutor of the meeting's tutorial, or an admin.
+// @Tags submission
+// @Security JwtAuth
+// @Accept json
+// @Produce json
+// @Param id path string true "Submission ID"
+// @Param input body dto.RequestChangesRequest true "What to change"
+// @Success 200 {object} dto.SubmissionResponse
+// @Router /submissions/{id}/request-changes [put]
+func (h *SubmissionHandler) RequestChanges(c *gin.Context) {
+	var input dto.RequestChangesRequest
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.NewErrorResponse(http.StatusBadRequest, "Invalid request body", err.Error()).Send(c)
+		return
+	}
+	callerID, ok := h.callerID(c)
+	if !ok {
+		return
+	}
+	item, err := h.usecase.RequestChanges(c.Param("id"), callerID, c.GetString("role"), input)
+	if err != nil {
+		h.fail(c, err, "Failed to request changes")
+		return
+	}
+	response.NewSuccessResponse("Changes requested", item).Send(c)
+}
+
 // GradeSubmission godoc
 // @Summary Grade a submission
 // @Description Sets grade (0-100) and feedback. Only the tutor of the meeting's tutorial, or an admin.
@@ -220,7 +249,7 @@ func (h *SubmissionHandler) fail(c *gin.Context, err error, msg string) {
 	case errors.Is(err, usecase.ErrMeetingNotFound), errors.Is(err, usecase.ErrSubmissionNotFound):
 		response.NewErrorResponse(http.StatusNotFound, "Not found", err.Error()).Send(c)
 	case errors.Is(err, usecase.ErrForbidden), errors.Is(err, usecase.ErrGradeForbidden), errors.Is(err, usecase.ErrNotAllowed),
-		errors.Is(err, usecase.ErrLocked), errors.Is(err, usecase.ErrEditDisabled):
+		errors.Is(err, usecase.ErrLocked), errors.Is(err, usecase.ErrEditDisabled), errors.Is(err, usecase.ErrGraded):
 		response.NewErrorResponse(http.StatusForbidden, "Forbidden", err.Error()).Send(c)
 	case errors.Is(err, usecase.ErrNoHomework), errors.Is(err, usecase.ErrBadRequest):
 		response.NewErrorResponse(http.StatusBadRequest, "Bad request", err.Error()).Send(c)

@@ -3357,6 +3357,52 @@ const docTemplate = `{
                 }
             }
         },
+        "/submissions/{id}/request-changes": {
+            "put": {
+                "security": [
+                    {
+                        "JwtAuth": []
+                    }
+                ],
+                "description": "Reopens the submission for its student, even after the deadline or a grade, and clears the grade. Only the tutor of the meeting's tutorial, or an admin.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "submission"
+                ],
+                "summary": "Ask the student for changes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Submission ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to change",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RequestChangesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SubmissionResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/tutorials": {
             "get": {
                 "security": [
@@ -5049,6 +5095,18 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.RequestChangesRequest": {
+            "type": "object",
+            "required": [
+                "note"
+            ],
+            "properties": {
+                "note": {
+                    "type": "string",
+                    "maxLength": 500
+                }
+            }
+        },
         "dto.RequestResponse": {
             "type": "object",
             "properties": {
@@ -5350,6 +5408,13 @@ const docTemplate = `{
             "properties": {
                 "answer": {
                     "type": "string"
+                },
+                "changes_note": {
+                    "type": "string"
+                },
+                "changes_requested": {
+                    "description": "ChangesRequested is true while the tutor waits for a new version; ChangesNote says what to change.",
+                    "type": "boolean"
                 },
                 "created_at": {
                     "type": "string"

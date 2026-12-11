@@ -20,6 +20,8 @@ type SubmissionUsecase interface {
 	Download(ctx context.Context, id string, callerID uuid.UUID, role string, wantInline bool) (*dto.DownloadResponse, error)
 	// Grade sets the grade and feedback. Only the tutor of the meeting's tutorial (or an admin).
 	Grade(id string, callerID uuid.UUID, role string, req dto.GradeSubmissionRequest) (*dto.SubmissionResponse, error)
+	// RequestChanges asks the student for a new version and reopens the submission. Tutor of the meeting or admin.
+	RequestChanges(id string, callerID uuid.UUID, role string, req dto.RequestChangesRequest) (*dto.SubmissionResponse, error)
 	// Delete removes a submission; only the user who made it, while it is still open and editable.
 	Delete(ctx context.Context, id string, callerID uuid.UUID) error
 }

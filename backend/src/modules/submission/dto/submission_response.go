@@ -30,8 +30,11 @@ type SubmissionResponse struct {
 	Grade           *int       `json:"grade"`
 	Feedback        string     `json:"feedback"`
 	GradedAt        *time.Time `json:"graded_at"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// ChangesRequested is true while the tutor waits for a new version; ChangesNote says what to change.
+	ChangesRequested bool      `json:"changes_requested"`
+	ChangesNote      string    `json:"changes_note"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 // ToSubmissionResponse maps an entity; user info is included when User is preloaded.
@@ -48,9 +51,13 @@ func ToSubmissionResponse(s entity.Submission) SubmissionResponse {
 		FileContentType: s.FileContentType,
 		FileSize:        s.FileSize,
 
-		Grade:     s.Grade,
-		Feedback:  s.Feedback,
-		GradedAt:  s.GradedAt,
+		Grade:    s.Grade,
+		Feedback: s.Feedback,
+		GradedAt: s.GradedAt,
+
+		ChangesRequested: s.ChangesRequested,
+		ChangesNote:      s.ChangesNote,
+
 		CreatedAt: s.CreatedAt,
 		UpdatedAt: s.UpdatedAt,
 	}

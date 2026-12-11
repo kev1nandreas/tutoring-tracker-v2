@@ -23,9 +23,13 @@ type Submission struct {
 	FileContentType string `json:"file_content_type" gorm:"size:100"`
 	FileSize        int64  `json:"file_size" gorm:"default:0"`
 	// Set by the tutor: 0-100, nil until graded.
-	Grade     *int       `json:"grade" gorm:"type:smallint"`
-	Feedback  string     `json:"feedback" gorm:"size:500"`
-	GradedAt  *time.Time `json:"graded_at"`
-	CreatedAt time.Time  `json:"created_at" gorm:"autoCreateTime"`
-	UpdatedAt time.Time  `json:"updated_at" gorm:"autoUpdateTime"`
+	Grade    *int       `json:"grade" gorm:"type:smallint"`
+	Feedback string     `json:"feedback" gorm:"size:500"`
+	GradedAt *time.Time `json:"graded_at"`
+	// ChangesRequested: the tutor asked for a new version. It reopens a graded or locked
+	// submission for its student until they send it again.
+	ChangesRequested bool      `json:"changes_requested" gorm:"not null;default:false"`
+	ChangesNote      string    `json:"changes_note" gorm:"size:500"`
+	CreatedAt        time.Time `json:"created_at" gorm:"autoCreateTime"`
+	UpdatedAt        time.Time `json:"updated_at" gorm:"autoUpdateTime"`
 }

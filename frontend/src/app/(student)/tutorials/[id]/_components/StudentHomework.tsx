@@ -282,7 +282,11 @@ export default function StudentHomework({
 	const locked =
 		meeting.homework_locked ||
 		(deadline !== null && Date.now() > new Date(deadline).getTime());
-	const canChange = !locked && meeting.homework_allow_edit;
+	// a graded submission is final; only the tutor asking for changes reopens it
+	const graded = submission?.grade != null;
+	const reopened = submission?.changes_requested === true;
+	const canChange =
+		reopened || (!locked && !graded && meeting.homework_allow_edit);
 
 	return (
 		<div>
@@ -332,6 +336,16 @@ export default function StudentHomework({
 							)}
 						</p>
 					)}
+					{reopened && (
+						<p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+							<span className="font-semibold">
+								Your tutor asked for changes.
+							</span>{" "}
+							<span className="whitespace-pre-wrap break-words">
+								{submission.changes_note}
+							</span>
+						</p>
+					)}
 					{canChange ? (
 						<div className="mt-3 flex justify-end gap-2">
 							<Button
@@ -355,13 +369,15 @@ export default function StudentHomework({
 					) : (
 						<p className="mt-3 flex items-center gap-1.5 text-xs text-gray-500">
 							<Lock size={12} aria-hidden />
-							{locked
-								? "The deadline has passed."
-								: "The tutor does not allow changes."}
+							{graded
+								? "Graded, so it can no longer be changed. Your tutor can ask for changes."
+								: locked
+									? "The deadline has passed."
+									: "The tutor does not allow changes."}
 						</p>
 					)}
 				</div>
-			) : locked ? (
+			) : locked && !reopened ? (
 				<p className="mt-3 rounded-lg bg-gray-50 px-3 py-2.5 text-sm text-gray-500">
 					The deadline has passed. Submissions are closed.
 				</p>

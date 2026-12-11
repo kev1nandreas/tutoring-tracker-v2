@@ -26,6 +26,7 @@ var (
 	ErrNoHomework         = errors.New("this meeting has no homework")
 	ErrLocked             = errors.New("the deadline has passed, submissions are locked")
 	ErrEditDisabled       = errors.New("the tutor does not allow changing a submission once it is made")
+	ErrGraded             = errors.New("this submission is graded and can no longer be changed; ask your tutor if it needs changes")
 	ErrBadRequest         = errors.New("bad request")
 	// ErrStorage means the file storage could not be reached or refused the check.
 	ErrStorage = errors.New("file storage unavailable")
@@ -145,6 +146,7 @@ func (u *submissionUsecase) Grade(id string, callerID uuid.UUID, role string, re
 	submission.Grade = req.Grade
 	submission.Feedback = req.Feedback
 	submission.GradedAt = &now
+	submission.ChangesRequested, submission.ChangesNote = false, ""
 	if err := u.repo.Update(submission); err != nil {
 		return nil, err
 	}
@@ -181,21 +183,41 @@ func (u *submissionUsecase) openMeeting(meetingID string, callerID uuid.UUID, ro
 	if !info.HasHomework {
 		return nil, nil, ErrNoHomework
 	}
-	if u.locked(info) {
-		return nil, nil, ErrLocked
-	}
 
 	existing, err := u.repo.FindByMeetingAndUser(id, callerID)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return info, nil, nil
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, err
 		}
+		existing = nil
+	}
+	if err := u.canChange(info, existing); err != nil {
 		return nil, nil, err
 	}
-	if !info.AllowEdit {
-		return nil, nil, ErrEditDisabled
-	}
 	return info, existing, nil
+}
+
+// canChange decides whether the student may now create (sub == nil) or change a
+// submission. A submission the tutor asked changes for is always open to its student.
+// Otherwise: not after the deadline; a graded one is final; and only if the tutor
+// allows editing.
+func (u *submissionUsecase) canChange(info *repository.MeetingInfo, sub *entity.Submission) error {
+	if sub != nil && sub.ChangesRequested {
+		return nil
+	}
+	if u.locked(info) {
+		return ErrLocked
+	}
+	if sub == nil {
+		return nil
+	}
+	if sub.GradedAt != nil {
+		return ErrGraded
+	}
+	if !info.AllowEdit {
+		return ErrEditDisabled
+	}
+	return nil
 }
 
 func (u *submissionUsecase) locked(info *repository.MeetingInfo) bool {
@@ -285,8 +307,8 @@ func (u *submissionUsecase) Submit(ctx context.Context, meetingID string, caller
 	if existing == nil {
 		err = u.repo.Create(sub)
 	} else {
-		// a changed answer is no longer the one that was graded
-		sub.Grade, sub.GradedAt, sub.Feedback = nil, nil, ""
+		// the new version answers the tutor's request
+		sub.ChangesRequested, sub.ChangesNote = false, ""
 		err = u.repo.Update(sub)
 	}
 	if err != nil {
@@ -383,11 +405,8 @@ func (u *submissionUsecase) Delete(ctx context.Context, id string, callerID uuid
 	if err != nil {
 		return err
 	}
-	if u.locked(info) {
-		return ErrLocked
-	}
-	if !info.AllowEdit {
-		return ErrEditDisabled
+	if err := u.canChange(info, submission); err != nil {
+		return err
 	}
 	if err := u.repo.Delete(submission); err != nil {
 		return err
@@ -396,4 +415,37 @@ func (u *submissionUsecase) Delete(ctx context.Context, id string, callerID uuid
 		_ = u.store.Remove(ctx, submission.FileKey)
 	}
 	return nil
+}
+
+// RequestChanges asks the student for a new version. It reopens the submission for them
+// (even after the deadline or a grade) and clears the old grade, which no longer applies.
+func (u *submissionUsecase) RequestChanges(id string, callerID uuid.UUID, role string, req dto.RequestChangesRequest) (*dto.SubmissionResponse, error) {
+	if role != "tutor" && role != "admin" {
+		return nil, ErrGradeForbidden
+	}
+	sid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, ErrSubmissionNotFound
+	}
+	submission, err := u.repo.FindByID(sid)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrSubmissionNotFound
+		}
+		return nil, err
+	}
+	if role == "tutor" {
+		if err := u.ensureTutorOwns(submission.MeetingID, callerID); err != nil {
+			return nil, ErrSubmissionNotFound
+		}
+	}
+
+	submission.ChangesRequested = true
+	submission.ChangesNote = strings.TrimSpace(req.Note)
+	submission.Grade, submission.GradedAt, submission.Feedback = nil, nil, ""
+	if err := u.repo.Update(submission); err != nil {
+		return nil, err
+	}
+	resp := dto.ToSubmissionResponse(*submission)
+	return &resp, nil
 }

@@ -65,6 +65,7 @@ export const MAIN_ENDPOINT = {
 		Grade: (id: string) => `/v1/submissions/${id}/grade`,
 		Detail: (id: string) => `/v1/submissions/${id}`,
 		Download: (id: string) => `/v1/submissions/${id}/download`,
+		RequestChanges: (id: string) => `/v1/submissions/${id}/request-changes`,
 	},
 	Meeting: {
 		Create: "/v1/meetings",

@@ -24,6 +24,9 @@ export type Submission = {
 	grade: number | null;
 	feedback: string;
 	graded_at: string | null;
+	/** The tutor asked for a new version; the student can edit until they send it. */
+	changes_requested: boolean;
+	changes_note: string;
 	created_at: string;
 	updated_at: string;
 };

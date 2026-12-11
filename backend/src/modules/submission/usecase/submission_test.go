@@ -139,4 +139,40 @@ func TestSubmitRules(t *testing.T) {
 			t.Fatalf("delete: want ErrEditDisabled, got %v", err)
 		}
 	})
+
+	t.Run("graded submission is final, until the tutor asks for changes", func(t *testing.T) {
+		u, repo, user := newTestUsecase(repository.MeetingInfo{AllowText: true, AllowEdit: true})
+		if err := submit(u, repo, user, dto.SubmitRequest{Answer: "one"}); err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now()
+		repo.subs[0].GradedAt = &now
+		if err := submit(u, repo, user, dto.SubmitRequest{Answer: "two"}); !errors.Is(err, ErrGraded) {
+			t.Fatalf("want ErrGraded, got %v", err)
+		}
+		if err := u.Delete(context.Background(), repo.subs[0].ID.String(), user); !errors.Is(err, ErrGraded) {
+			t.Fatalf("delete: want ErrGraded, got %v", err)
+		}
+
+		if _, err := u.RequestChanges(repo.subs[0].ID.String(), uuid.New(), "admin", dto.RequestChangesRequest{Note: "show your steps"}); err != nil {
+			t.Fatal(err)
+		}
+		if repo.subs[0].GradedAt != nil || !repo.subs[0].ChangesRequested {
+			t.Fatalf("want grade cleared and changes requested, got %+v", repo.subs[0])
+		}
+		if err := submit(u, repo, user, dto.SubmitRequest{Answer: "two"}); err != nil {
+			t.Fatalf("resubmit after request: %v", err)
+		}
+		if repo.subs[0].ChangesRequested || repo.subs[0].Answer != "two" {
+			t.Fatalf("want request cleared and answer replaced, got %+v", repo.subs[0])
+		}
+	})
+
+	t.Run("requested changes reopen a submission after the deadline", func(t *testing.T) {
+		u, repo, user := newTestUsecase(repository.MeetingInfo{AllowText: true, AllowEdit: false, Deadline: &past})
+		repo.subs = append(repo.subs, &entity.Submission{ID: uuid.New(), UserID: user, Answer: "one", ChangesRequested: true})
+		if err := submit(u, repo, user, dto.SubmitRequest{Answer: "two"}); err != nil {
+			t.Fatalf("want open, got %v", err)
+		}
+	})
 }

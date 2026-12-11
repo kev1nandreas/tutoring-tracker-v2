@@ -598,6 +598,14 @@ definitions:
     - school
     - username
     type: object
+  dto.RequestChangesRequest:
+    properties:
+      note:
+        maxLength: 500
+        type: string
+    required:
+    - note
+    type: object
   dto.RequestResponse:
     properties:
       download_url:
@@ -803,6 +811,12 @@ definitions:
     properties:
       answer:
         type: string
+      changes_note:
+        type: string
+      changes_requested:
+        description: ChangesRequested is true while the tutor waits for a new version;
+          ChangesNote says what to change.
+        type: boolean
       created_at:
         type: string
       feedback:
@@ -3701,6 +3715,37 @@ paths:
       security:
       - JwtAuth: []
       summary: Grade a submission
+      tags:
+      - submission
+  /submissions/{id}/request-changes:
+    put:
+      consumes:
+      - application/json
+      description: Reopens the submission for its student, even after the deadline
+        or a grade, and clears the grade. Only the tutor of the meeting's tutorial,
+        or an admin.
+      parameters:
+      - description: Submission ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: What to change
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RequestChangesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SubmissionResponse'
+      security:
+      - JwtAuth: []
+      summary: Ask the student for changes
       tags:
       - submission
   /tutorials:

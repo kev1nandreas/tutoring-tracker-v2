@@ -87,6 +87,16 @@ export async function submitHomework(meetingId: string, body: SubmitPayload) {
 	return (Kind as MainResponse<Submission>).data as Submission;
 }
 
+/** Tutor: ask the student for a new version. Reopens the submission and clears its grade. */
+export async function requestSubmissionChanges(id: string, note: string) {
+	const { OK, Kind, StatusCode } = await put<MainResponse<Submission>>(
+		MAIN_ENDPOINT.Submission.RequestChanges(id),
+		{ note },
+	);
+	if (!OK) fail(Kind, StatusCode, "Could not ask for changes.");
+	return (Kind as MainResponse<Submission>).data as Submission;
+}
+
 export async function deleteSubmission(id: string) {
 	const { OK, Kind, StatusCode } = await del<MainResponse>(
 		MAIN_ENDPOINT.Submission.Detail(id),

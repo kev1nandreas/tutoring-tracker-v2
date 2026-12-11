@@ -40,6 +40,11 @@ type DownloadResponse struct {
 	ExpiresIn   int    `json:"expires_in"`
 }
 
+// RequestChangesRequest asks the student to send a new version.
+type RequestChangesRequest struct {
+	Note string `json:"note" binding:"required,max=500"`
+}
+
 // GradeSubmissionRequest: grade is 0-100 (a pointer so that 0 counts as given).
 type GradeSubmissionRequest struct {
 	Grade    *int   `json:"grade" binding:"required,gte=0,lte=100"`

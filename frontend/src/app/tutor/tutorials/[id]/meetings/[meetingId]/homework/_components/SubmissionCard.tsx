@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { FileText, Pencil } from "lucide-react";
+import { FileText, MessageSquareWarning, Pencil } from "lucide-react";
 import * as React from "react";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -19,7 +19,10 @@ import {
 	gradeFormSchema,
 	type Submission,
 } from "@/types/submission";
-import { useGradeSubmissionMutation } from "../_hooks/useMeetingSubmissions";
+import {
+	useGradeSubmissionMutation,
+	useRequestChangesMutation,
+} from "../_hooks/useMeetingSubmissions";
 
 const submittedAt = (iso: string) =>
 	new Intl.DateTimeFormat("en-GB", {
@@ -75,6 +78,9 @@ export default function SubmissionCard({
 	meetingId: string;
 }) {
 	const [isGrading, setIsGrading] = React.useState(false);
+	const [isAsking, setIsAsking] = React.useState(false);
+	const [note, setNote] = React.useState("");
+	const askMutation = useRequestChangesMutation(meetingId);
 	const links = fileLinks(submission.files);
 	const name = submission.user?.name ?? "Unknown student";
 
@@ -163,7 +169,66 @@ export default function SubmissionCard({
 				</ul>
 			)}
 
-			{isGrading ? (
+			{submission.changes_requested && (
+				<p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+					<span className="font-semibold">Waiting for a new version.</span>{" "}
+					<span className="whitespace-pre-wrap">{submission.changes_note}</span>
+				</p>
+			)}
+
+			{isAsking ? (
+				<form
+					className="mt-4 flex flex-col gap-3 border-t border-gray-100 pt-4"
+					onSubmit={(e) => {
+						e.preventDefault();
+						askMutation.mutate(
+							{ id: submission.id, note: note.trim() },
+							{ onSuccess: () => setIsAsking(false) },
+						);
+					}}
+				>
+					<div>
+						<label
+							htmlFor={`ask-${submission.id}`}
+							className="mb-1.5 block text-sm font-semibold text-gray-800"
+						>
+							What should the student change?
+						</label>
+						<textarea
+							id={`ask-${submission.id}`}
+							rows={3}
+							maxLength={500}
+							value={note}
+							onChange={(e) => setNote(e.target.value)}
+							className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-brand-600"
+						/>
+						<p className="mt-1 text-xs text-gray-500">
+							The student can edit again, even after the deadline. The current
+							grade is removed.
+						</p>
+					</div>
+					<div className="flex justify-end gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => setIsAsking(false)}
+							disabled={askMutation.isPending}
+						>
+							Cancel
+						</Button>
+						<Button
+							type="submit"
+							variant="brand"
+							size="sm"
+							disabled={note.trim() === ""}
+							isLoading={askMutation.isPending}
+						>
+							Ask for changes
+						</Button>
+					</div>
+				</form>
+			) : isGrading ? (
 				<FormProvider {...methods}>
 					<form
 						onSubmit={methods.handleSubmit(onSubmit)}
@@ -226,14 +291,29 @@ export default function SubmissionCard({
 							</span>
 						)}
 					</p>
-					<Button
-						variant={submission.grade === null ? "brand" : "outline"}
-						size="sm"
-						leftIcon={Pencil}
-						onClick={startGrading}
-					>
-						{submission.grade === null ? "Grade" : "Edit grade"}
-					</Button>
+					<div className="flex shrink-0 flex-wrap justify-end gap-2">
+						{!submission.changes_requested && (
+							<Button
+								variant="outline"
+								size="sm"
+								leftIcon={MessageSquareWarning}
+								onClick={() => {
+									setNote("");
+									setIsAsking(true);
+								}}
+							>
+								Ask for changes
+							</Button>
+						)}
+						<Button
+							variant={submission.grade === null ? "brand" : "outline"}
+							size="sm"
+							leftIcon={Pencil}
+							onClick={startGrading}
+						>
+							{submission.grade === null ? "Grade" : "Edit grade"}
+						</Button>
+					</div>
 				</div>
 			)}
 		</li>
