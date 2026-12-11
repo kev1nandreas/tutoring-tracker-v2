@@ -84,7 +84,7 @@ function ProfileCard({ me }: { me: UserType }) {
 							</p>
 						)}
 					</div>
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
 						<div>
 							<LabelText labelTextClasname="mb-1.5 font-semibold">
 								School
@@ -264,7 +264,7 @@ function PasswordCard({ me }: { me: UserType }) {
 							/>
 						</div>
 					)}
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
 						<div>
 							<LabelText labelTextClasname="mb-1.5 font-semibold">
 								New password
@@ -309,21 +309,26 @@ export default function SettingsView() {
 	if (isLoading || !me) {
 		return (
 			<div
-				className="mx-auto flex w-full max-w-3xl flex-col gap-3 pt-2 pb-16 sm:pt-4"
+				className="grid w-full gap-3 pb-6 lg:grid-cols-2 lg:gap-6"
 				aria-busy="true"
 			>
 				{[0, 1, 2].map((i) => (
-					<div key={i} className="h-24 animate-pulse rounded-xl bg-gray-100" />
+					<div
+						key={i}
+						className="h-24 animate-pulse rounded-xl bg-gray-100 first:lg:h-64"
+					/>
 				))}
 			</div>
 		);
 	}
 
 	return (
-		<div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pt-2 pb-16 sm:pt-4">
+		<div className="grid w-full items-start gap-6 pb-6 lg:grid-cols-2">
 			<ProfileCard me={me} />
-			<PasswordCard me={me} />
-			<EmailCard me={me} />
+			<div className="flex min-w-0 flex-col gap-6">
+				<PasswordCard me={me} />
+				<EmailCard me={me} />
+			</div>
 		</div>
 	);
 }

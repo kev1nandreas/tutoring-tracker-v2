@@ -187,9 +187,9 @@ const AppSidebar: React.FC = () => {
 		<aside
 			className={clsxm(
 				"fixed z-999 bg-gray-50 p-3 transition-all duration-300 ease-in-out lg:translate-x-0",
-				isMobileOpen ? "h-[calc(100vh-3.25rem)]" : "h-screen",
+				isMobileOpen ? "h-[calc(100vh-4.5rem)]" : "h-screen",
 				isExpanded || isMobileOpen || isHovered ? "w-70" : "w-22.5",
-				isMobileOpen ? "translate-x-0 mt-13" : "-translate-x-full",
+				isMobileOpen ? "translate-x-0 mt-18" : "-translate-x-full",
 			)}
 			onMouseEnter={() => !isExpanded && setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
