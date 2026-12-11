@@ -50,21 +50,51 @@ func (h *SubmissionHandler) FindSubmissionsByMeeting(c *gin.Context) {
 	response.NewPaginatedResponse("Submissions retrieved successfully", items, meta).Send(c)
 }
 
-// CreateSubmission godoc
-// @Summary Add a submission to a meeting
-// @Description The submitting user is taken from the JWT.
+// CreateUploadTicket godoc
+// @Summary Get a ticket to upload the file of a submission
+// @Description Students only, while the deadline is open and the tutor allows a file. Send the file to upload_url, then submit with its key.
 // @Tags submission
 // @Security JwtAuth
 // @Accept json
 // @Produce json
 // @Param id path string true "Meeting ID"
-// @Param input body dto.CreateSubmissionRequest true "Create submission"
+// @Param input body dto.UploadTicketRequest true "File name and size"
+// @Success 200 {object} dto.UploadTicket
+// @Router /meetings/{id}/submissions/upload-url [post]
+func (h *SubmissionHandler) CreateUploadTicket(c *gin.Context) {
+	var input dto.UploadTicketRequest
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.NewErrorResponse(http.StatusBadRequest, "Invalid request body", err.Error()).Send(c)
+		return
+	}
+	callerID, ok := h.callerID(c)
+	if !ok {
+		return
+	}
+	ticket, err := h.usecase.PrepareUpload(c.Request.Context(), c.Param("id"), callerID, c.GetString("role"), input)
+	if err != nil {
+		h.fail(c, err, "Failed to prepare the upload")
+		return
+	}
+	response.NewSuccessResponse("Upload ticket created", ticket).Send(c)
+}
+
+// CreateSubmission godoc
+// @Summary Submit homework for a meeting
+// @Description Students only. Creates the caller's submission, or replaces it when one exists and the tutor allows editing. Fails after the meeting's homework deadline.
+// @Tags submission
+// @Security JwtAuth
+// @Accept json
+// @Produce json
+// @Param id path string true "Meeting ID"
+// @Param input body dto.SubmitRequest true "Answer and/or file"
 // @Success 201 {object} dto.SubmissionResponse
 // @Failure 400 {string} string "Bad Request"
+// @Failure 403 {string} string "Locked, editing disabled or not a student"
 // @Failure 404 {string} string "Meeting not found"
 // @Router /meetings/{id}/submissions [post]
 func (h *SubmissionHandler) CreateSubmission(c *gin.Context) {
-	var input dto.CreateSubmissionRequest
+	var input dto.SubmitRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		response.NewErrorResponse(http.StatusBadRequest, "Invalid request body", err.Error()).Send(c)
 		return
@@ -75,18 +105,40 @@ func (h *SubmissionHandler) CreateSubmission(c *gin.Context) {
 		return
 	}
 
-	item, err := h.usecase.Create(c.Param("id"), callerID, input)
+	item, err := h.usecase.Submit(c.Request.Context(), c.Param("id"), callerID, c.GetString("role"), input)
 	if err != nil {
-		h.fail(c, err, "Failed to create submission")
+		h.fail(c, err, "Failed to submit homework")
 		return
 	}
 
 	response.Response{
 		StatusCode: http.StatusCreated,
 		Success:    true,
-		Message:    "Submission created successfully",
+		Message:    "Submission saved successfully",
 		Data:       item,
 	}.Send(c)
+}
+
+// DownloadSubmission godoc
+// @Summary Get a link to a submission's file
+// @Tags submission
+// @Security JwtAuth
+// @Produce json
+// @Param id path string true "Submission ID"
+// @Param inline query bool false "Open in the browser when possible"
+// @Success 200 {object} dto.DownloadResponse
+// @Router /submissions/{id}/download [get]
+func (h *SubmissionHandler) DownloadSubmission(c *gin.Context) {
+	callerID, ok := h.callerID(c)
+	if !ok {
+		return
+	}
+	out, err := h.usecase.Download(c.Request.Context(), c.Param("id"), callerID, c.GetString("role"), c.Query("inline") == "true")
+	if err != nil {
+		h.fail(c, err, "Failed to open the file")
+		return
+	}
+	response.NewSuccessResponse("Download link created", out).Send(c)
 }
 
 // DeleteSubmission godoc
@@ -106,7 +158,7 @@ func (h *SubmissionHandler) DeleteSubmission(c *gin.Context) {
 		return
 	}
 
-	if err := h.usecase.Delete(c.Param("id"), callerID); err != nil {
+	if err := h.usecase.Delete(c.Request.Context(), c.Param("id"), callerID); err != nil {
 		h.fail(c, err, "Failed to delete submission")
 		return
 	}
@@ -167,8 +219,13 @@ func (h *SubmissionHandler) fail(c *gin.Context, err error, msg string) {
 	switch {
 	case errors.Is(err, usecase.ErrMeetingNotFound), errors.Is(err, usecase.ErrSubmissionNotFound):
 		response.NewErrorResponse(http.StatusNotFound, "Not found", err.Error()).Send(c)
-	case errors.Is(err, usecase.ErrForbidden), errors.Is(err, usecase.ErrGradeForbidden):
+	case errors.Is(err, usecase.ErrForbidden), errors.Is(err, usecase.ErrGradeForbidden), errors.Is(err, usecase.ErrNotAllowed),
+		errors.Is(err, usecase.ErrLocked), errors.Is(err, usecase.ErrEditDisabled):
 		response.NewErrorResponse(http.StatusForbidden, "Forbidden", err.Error()).Send(c)
+	case errors.Is(err, usecase.ErrNoHomework), errors.Is(err, usecase.ErrBadRequest):
+		response.NewErrorResponse(http.StatusBadRequest, "Bad request", err.Error()).Send(c)
+	case errors.Is(err, usecase.ErrStorage):
+		response.NewErrorResponse(http.StatusServiceUnavailable, "File storage unavailable", err.Error()).Send(c)
 	default:
 		response.NewErrorResponse(http.StatusInternalServerError, msg, err.Error()).Send(c)
 	}

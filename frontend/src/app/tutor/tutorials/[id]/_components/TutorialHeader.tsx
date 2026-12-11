@@ -73,7 +73,7 @@ export default function TutorialHeader({
 					{tutorial.name}
 				</Typography>
 
-				<Typography className="mt-2 max-w-md text-sm leading-relaxed text-gray-700">
+				<Typography className="mt-2 max-w-md text-sm leading-relaxed break-words text-gray-700">
 					{tutorial.description || "No description."}
 				</Typography>
 

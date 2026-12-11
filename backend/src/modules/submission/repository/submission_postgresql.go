@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 	meetingEntity "github.com/kev1nandreas/go-rest-api-template/src/modules/meeting/entity"
 	"github.com/kev1nandreas/go-rest-api-template/src/modules/submission/entity"
@@ -84,4 +86,50 @@ func (r *submissionPostgresRepository) TutorialCreatorOfMeeting(meetingID uuid.U
 
 func (r *submissionPostgresRepository) Update(submission *entity.Submission) error {
 	return r.db.Save(submission).Error
+}
+
+func (r *submissionPostgresRepository) MeetingInfo(meetingID uuid.UUID) (*MeetingInfo, error) {
+	var row struct {
+		ID          uuid.UUID
+		TutorialID  uuid.UUID
+		CreatedBy   *uuid.UUID
+		HasHomework bool
+		AllowText   bool
+		AllowFile   bool
+		AllowEdit   bool
+		Deadline    *time.Time
+	}
+	res := r.db.Table("meetings").
+		Select(`meetings.id AS id, meetings.tutorial_id AS tutorial_id, tutorials.created_by AS created_by,
+			meetings.has_homework AS has_homework, meetings.homework_allow_text AS allow_text,
+			meetings.homework_allow_file AS allow_file, meetings.homework_allow_edit AS allow_edit,
+			meetings.homework_deadline AS deadline`).
+		Joins("JOIN tutorials ON tutorials.id = meetings.tutorial_id").
+		Where("meetings.id = ?", meetingID).
+		Limit(1).Scan(&row)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	info := MeetingInfo(row)
+	return &info, nil
+}
+
+func (r *submissionPostgresRepository) IsAcceptedStudent(tutorialID, userID uuid.UUID) (bool, error) {
+	var n int64
+	err := r.db.Table("pending_validations").
+		Where("tutorial_id = ? AND user_id = ? AND is_validated = 1", tutorialID, userID).
+		Count(&n).Error
+	return n > 0, err
+}
+
+func (r *submissionPostgresRepository) FindByMeetingAndUser(meetingID, userID uuid.UUID) (*entity.Submission, error) {
+	var s entity.Submission
+	if err := r.db.Preload("User").Where("meeting_id = ? AND user_id = ?", meetingID, userID).
+		Order("created_at ASC").First(&s).Error; err != nil {
+		return nil, err
+	}
+	return &s, nil
 }

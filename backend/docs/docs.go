@@ -336,7 +336,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/dto.DownloadResponse"
+                            "$ref": "#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_attachment_dto.DownloadResponse"
                         }
                     },
                     "403": {
@@ -1989,7 +1989,7 @@ const docTemplate = `{
                         "JwtAuth": []
                     }
                 ],
-                "description": "The submitting user is taken from the JWT.",
+                "description": "Students only. Creates the caller's submission, or replaces it when one exists and the tutor allows editing. Fails after the meeting's homework deadline.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1999,7 +1999,7 @@ const docTemplate = `{
                 "tags": [
                     "submission"
                 ],
-                "summary": "Add a submission to a meeting",
+                "summary": "Submit homework for a meeting",
                 "parameters": [
                     {
                         "type": "string",
@@ -2009,12 +2009,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "Create submission",
+                        "description": "Answer and/or file",
                         "name": "input",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dto.CreateSubmissionRequest"
+                            "$ref": "#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.SubmitRequest"
                         }
                     }
                 ],
@@ -2031,10 +2031,62 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "403": {
+                        "description": "Locked, editing disabled or not a student",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "404": {
                         "description": "Meeting not found",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/meetings/{id}/submissions/upload-url": {
+            "post": {
+                "security": [
+                    {
+                        "JwtAuth": []
+                    }
+                ],
+                "description": "Students only, while the deadline is open and the tutor allows a file. Send the file to upload_url, then submit with its key.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "submission"
+                ],
+                "summary": "Get a ticket to upload the file of a submission",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Meeting ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "File name and size",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicketRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicket"
                         }
                     }
                 }
@@ -2641,7 +2693,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dto.SubmitRequest"
+                            "$ref": "#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_feedback_dto.SubmitRequest"
                         }
                     }
                 ],
@@ -3197,6 +3249,45 @@ const docTemplate = `{
                         "description": "Not found",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/submissions/{id}/download": {
+            "get": {
+                "security": [
+                    {
+                        "JwtAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "submission"
+                ],
+                "summary": "Get a link to a submission's file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Submission ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Open in the browser when possible",
+                        "name": "inline",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.DownloadResponse"
                         }
                     }
                 }
@@ -4217,6 +4308,22 @@ const docTemplate = `{
                 "has_homework": {
                     "type": "boolean"
                 },
+                "homework_allow_edit": {
+                    "description": "default true",
+                    "type": "boolean"
+                },
+                "homework_allow_file": {
+                    "description": "default false",
+                    "type": "boolean"
+                },
+                "homework_allow_text": {
+                    "description": "default true",
+                    "type": "boolean"
+                },
+                "homework_deadline": {
+                    "description": "Homework rules. Deadline is an RFC 3339 timestamp, empty for none.",
+                    "type": "string"
+                },
                 "is_done": {
                     "type": "boolean"
                 },
@@ -4279,20 +4386,6 @@ const docTemplate = `{
             ],
             "properties": {
                 "name": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.CreateSubmissionRequest": {
-            "type": "object",
-            "required": [
-                "files"
-            ],
-            "properties": {
-                "answer": {
-                    "type": "string"
-                },
-                "files": {
                     "type": "string"
                 }
             }
@@ -4379,30 +4472,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "username": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.DownloadResponse": {
-            "type": "object",
-            "properties": {
-                "content_type": {
-                    "type": "string"
-                },
-                "expires_in": {
-                    "type": "integer"
-                },
-                "inline": {
-                    "description": "true when the browser can show it in place",
-                    "type": "boolean"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "type": {
-                    "type": "string"
-                },
-                "url": {
                     "type": "string"
                 }
             }
@@ -5169,6 +5238,22 @@ const docTemplate = `{
                 "has_homework": {
                     "type": "boolean"
                 },
+                "homework_allow_edit": {
+                    "type": "boolean"
+                },
+                "homework_allow_file": {
+                    "type": "boolean"
+                },
+                "homework_allow_text": {
+                    "type": "boolean"
+                },
+                "homework_deadline": {
+                    "type": "string"
+                },
+                "homework_locked": {
+                    "description": "HomeworkLocked is true once the deadline has passed.",
+                    "type": "boolean"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -5272,6 +5357,15 @@ const docTemplate = `{
                 "feedback": {
                     "type": "string"
                 },
+                "file_content_type": {
+                    "type": "string"
+                },
+                "file_name": {
+                    "type": "string"
+                },
+                "file_size": {
+                    "type": "integer"
+                },
                 "files": {
                     "type": "string"
                 },
@@ -5280,6 +5374,10 @@ const docTemplate = `{
                 },
                 "graded_at": {
                     "type": "string"
+                },
+                "has_file": {
+                    "description": "HasFile is true when a file was uploaded; FileName/FileSize describe it.",
+                    "type": "boolean"
                 },
                 "id": {
                     "type": "string"
@@ -5315,46 +5413,19 @@ const docTemplate = `{
                 }
             }
         },
-        "dto.SubmitRequest": {
+        "dto.SubmittedFile": {
             "type": "object",
             "required": [
-                "delivery_rating",
-                "email",
-                "interactive_rating",
-                "learn_again_rating",
-                "message",
-                "unclear_topics"
+                "key",
+                "name"
             ],
             "properties": {
-                "delivery_rating": {
-                    "description": "1-5: how well the tutor delivered the material, how interactive, and wanting to learn with them again.",
-                    "type": "integer",
-                    "maximum": 5,
-                    "minimum": 1
+                "key": {
+                    "type": "string"
                 },
-                "email": {
+                "name": {
                     "type": "string",
                     "maxLength": 100
-                },
-                "interactive_rating": {
-                    "type": "integer",
-                    "maximum": 5,
-                    "minimum": 1
-                },
-                "learn_again_rating": {
-                    "type": "integer",
-                    "maximum": 5,
-                    "minimum": 1
-                },
-                "message": {
-                    "description": "Message: impressions and advice for the tutor.",
-                    "type": "string",
-                    "maxLength": 2000
-                },
-                "unclear_topics": {
-                    "description": "UnclearTopics: what the student did not understand and wants covered next.",
-                    "type": "string",
-                    "maxLength": 2000
                 }
             }
         },
@@ -5481,6 +5552,19 @@ const docTemplate = `{
                 },
                 "has_homework": {
                     "type": "boolean"
+                },
+                "homework_allow_edit": {
+                    "type": "boolean"
+                },
+                "homework_allow_file": {
+                    "type": "boolean"
+                },
+                "homework_allow_text": {
+                    "type": "boolean"
+                },
+                "homework_deadline": {
+                    "description": "HomeworkDeadline: RFC 3339 timestamp to set, empty string to remove, absent to keep.",
+                    "type": "string"
                 },
                 "is_done": {
                     "type": "boolean"
@@ -5816,6 +5900,20 @@ const docTemplate = `{
                 "has_homework": {
                     "type": "boolean"
                 },
+                "homework_allow_edit": {
+                    "description": "HomeworkAllowEdit: may a student change or withdraw a submission once made.",
+                    "type": "boolean"
+                },
+                "homework_allow_file": {
+                    "type": "boolean"
+                },
+                "homework_allow_text": {
+                    "type": "boolean"
+                },
+                "homework_deadline": {
+                    "description": "Homework rules, set by the tutor. After HomeworkDeadline (when set) submissions are locked.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -6021,6 +6119,30 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_kev1nandreas_go-rest-api-template_src_modules_attachment_dto.DownloadResponse": {
+            "type": "object",
+            "properties": {
+                "content_type": {
+                    "type": "string"
+                },
+                "expires_in": {
+                    "type": "integer"
+                },
+                "inline": {
+                    "description": "true when the browser can show it in place",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_kev1nandreas_go-rest-api-template_src_modules_attachment_dto.UploadTicket": {
             "type": "object",
             "properties": {
@@ -6090,6 +6212,128 @@ const docTemplate = `{
             }
         },
         "github_com_kev1nandreas_go-rest-api-template_src_modules_attendance_dto.UploadTicketRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "size"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "size": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_kev1nandreas_go-rest-api-template_src_modules_feedback_dto.SubmitRequest": {
+            "type": "object",
+            "required": [
+                "delivery_rating",
+                "email",
+                "interactive_rating",
+                "learn_again_rating",
+                "message",
+                "unclear_topics"
+            ],
+            "properties": {
+                "delivery_rating": {
+                    "description": "1-5: how well the tutor delivered the material, how interactive, and wanting to learn with them again.",
+                    "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1
+                },
+                "email": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "interactive_rating": {
+                    "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1
+                },
+                "learn_again_rating": {
+                    "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1
+                },
+                "message": {
+                    "description": "Message: impressions and advice for the tutor.",
+                    "type": "string",
+                    "maxLength": 2000
+                },
+                "unclear_topics": {
+                    "description": "UnclearTopics: what the student did not understand and wants covered next.",
+                    "type": "string",
+                    "maxLength": 2000
+                }
+            }
+        },
+        "github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.DownloadResponse": {
+            "type": "object",
+            "properties": {
+                "content_type": {
+                    "type": "string"
+                },
+                "expires_in": {
+                    "type": "integer"
+                },
+                "inline": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.SubmitRequest": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "type": "string",
+                    "maxLength": 10000
+                },
+                "file": {
+                    "description": "File is a newly uploaded file. KeepFile keeps the file of the current submission\nwhen File is empty; with neither, the submission ends up without a file.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/dto.SubmittedFile"
+                        }
+                    ]
+                },
+                "keep_file": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicket": {
+            "type": "object",
+            "properties": {
+                "content_type": {
+                    "type": "string"
+                },
+                "expires_in": {
+                    "type": "integer"
+                },
+                "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "key": {
+                    "type": "string"
+                },
+                "upload_url": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicketRequest": {
             "type": "object",
             "required": [
                 "name",

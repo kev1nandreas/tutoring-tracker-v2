@@ -153,6 +153,8 @@ func NewRouter(
 		protected.DELETE("/attachments/:id", h.Attachment.DeleteAttachment)
 		protected.GET("/meetings/:id/submissions", h.Submission.FindSubmissionsByMeeting)
 		protected.POST("/meetings/:id/submissions", h.Submission.CreateSubmission)
+		protected.POST("/meetings/:id/submissions/upload-url", h.Submission.CreateUploadTicket)
+		protected.GET("/submissions/:id/download", h.Submission.DownloadSubmission)
 		protected.PUT("/submissions/:id/grade", h.Submission.GradeSubmission)
 		protected.DELETE("/submissions/:id", h.Submission.DeleteSubmission)
 		protected.PUT("/meetings/:id", h.Meeting.UpdateMeeting)

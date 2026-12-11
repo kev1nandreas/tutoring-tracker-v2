@@ -155,6 +155,10 @@ func (h *MeetingHandler) CreateMeeting(c *gin.Context) {
 			response.NewErrorResponse(http.StatusBadRequest, "Invalid time range", err.Error()).Send(c)
 			return
 		}
+		if errors.Is(err, usecase.ErrInvalidDeadline) {
+			response.NewErrorResponse(http.StatusBadRequest, "Invalid deadline", err.Error()).Send(c)
+			return
+		}
 		response.NewErrorResponse(http.StatusInternalServerError, "Failed to create meeting", err.Error()).Send(c)
 		return
 	}
@@ -306,6 +310,10 @@ func (h *MeetingHandler) UpdateMeeting(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, usecase.ErrInvalidTimeRange) {
 			response.NewErrorResponse(http.StatusBadRequest, "Invalid time range", err.Error()).Send(c)
+			return
+		}
+		if errors.Is(err, usecase.ErrInvalidDeadline) {
+			response.NewErrorResponse(http.StatusBadRequest, "Invalid deadline", err.Error()).Send(c)
 			return
 		}
 		h.notFoundOrError(c, err)

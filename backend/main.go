@@ -183,7 +183,7 @@ func main() {
 			config.GetEnvString("PERSONAL_WEBSITE_API_KEY", ""),
 		))),
 		PendingValidation: handler.NewPendingValidationHandler(pendingValidationFactory.NewPendingValidationUsecase(db, notificationUsecase)),
-		Submission:        handler.NewSubmissionHandler(submissionFactory.NewSubmissionUsecase(db)),
+		Submission:        handler.NewSubmissionHandler(submissionFactory.NewSubmissionUsecase(db, storage)),
 		Notification:      handler.NewNotificationHandler(notificationUsecase),
 		Job:               handler.NewJobHandler(jobFactory.NewJobUsecase(db)),
 		Dashboard:         handler.NewDashboardHandler(dashboardFactory.NewDashboardUsecase(db, readCache)),

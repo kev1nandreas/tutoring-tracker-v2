@@ -79,6 +79,19 @@ definitions:
         type: string
       has_homework:
         type: boolean
+      homework_allow_edit:
+        description: default true
+        type: boolean
+      homework_allow_file:
+        description: default false
+        type: boolean
+      homework_allow_text:
+        description: default true
+        type: boolean
+      homework_deadline:
+        description: Homework rules. Deadline is an RFC 3339 timestamp, empty for
+          none.
+        type: string
       is_done:
         type: boolean
       marks:
@@ -128,15 +141,6 @@ definitions:
         type: string
     required:
     - name
-    type: object
-  dto.CreateSubmissionRequest:
-    properties:
-      answer:
-        type: string
-      files:
-        type: string
-    required:
-    - files
     type: object
   dto.CreateTutorialRequest:
     properties:
@@ -199,22 +203,6 @@ definitions:
     - role
     - school
     - username
-    type: object
-  dto.DownloadResponse:
-    properties:
-      content_type:
-        type: string
-      expires_in:
-        type: integer
-      inline:
-        description: true when the browser can show it in place
-        type: boolean
-      name:
-        type: string
-      type:
-        type: string
-      url:
-        type: string
     type: object
   dto.EmailNotificationsRequest:
     properties:
@@ -737,6 +725,17 @@ definitions:
         type: string
       has_homework:
         type: boolean
+      homework_allow_edit:
+        type: boolean
+      homework_allow_file:
+        type: boolean
+      homework_allow_text:
+        type: boolean
+      homework_deadline:
+        type: string
+      homework_locked:
+        description: HomeworkLocked is true once the deadline has passed.
+        type: boolean
       id:
         type: string
       is_done:
@@ -808,12 +807,22 @@ definitions:
         type: string
       feedback:
         type: string
+      file_content_type:
+        type: string
+      file_name:
+        type: string
+      file_size:
+        type: integer
       files:
         type: string
       grade:
         type: integer
       graded_at:
         type: string
+      has_file:
+        description: HasFile is true when a file was uploaded; FileName/FileSize describe
+          it.
+        type: boolean
       id:
         type: string
       meeting_id:
@@ -836,41 +845,16 @@ definitions:
       username:
         type: string
     type: object
-  dto.SubmitRequest:
+  dto.SubmittedFile:
     properties:
-      delivery_rating:
-        description: '1-5: how well the tutor delivered the material, how interactive,
-          and wanting to learn with them again.'
-        maximum: 5
-        minimum: 1
-        type: integer
-      email:
+      key:
+        type: string
+      name:
         maxLength: 100
         type: string
-      interactive_rating:
-        maximum: 5
-        minimum: 1
-        type: integer
-      learn_again_rating:
-        maximum: 5
-        minimum: 1
-        type: integer
-      message:
-        description: 'Message: impressions and advice for the tutor.'
-        maxLength: 2000
-        type: string
-      unclear_topics:
-        description: 'UnclearTopics: what the student did not understand and wants
-          covered next.'
-        maxLength: 2000
-        type: string
     required:
-    - delivery_rating
-    - email
-    - interactive_rating
-    - learn_again_rating
-    - message
-    - unclear_topics
+    - key
+    - name
     type: object
   dto.Summary:
     properties:
@@ -956,6 +940,16 @@ definitions:
         type: string
       has_homework:
         type: boolean
+      homework_allow_edit:
+        type: boolean
+      homework_allow_file:
+        type: boolean
+      homework_allow_text:
+        type: boolean
+      homework_deadline:
+        description: 'HomeworkDeadline: RFC 3339 timestamp to set, empty string to
+          remove, absent to keep.'
+        type: string
       is_done:
         type: boolean
       marks:
@@ -1184,6 +1178,18 @@ definitions:
         type: string
       has_homework:
         type: boolean
+      homework_allow_edit:
+        description: 'HomeworkAllowEdit: may a student change or withdraw a submission
+          once made.'
+        type: boolean
+      homework_allow_file:
+        type: boolean
+      homework_allow_text:
+        type: boolean
+      homework_deadline:
+        description: Homework rules, set by the tutor. After HomeworkDeadline (when
+          set) submissions are locked.
+        type: string
       id:
         type: string
       is_done:
@@ -1324,6 +1330,22 @@ definitions:
       username:
         type: string
     type: object
+  github_com_kev1nandreas_go-rest-api-template_src_modules_attachment_dto.DownloadResponse:
+    properties:
+      content_type:
+        type: string
+      expires_in:
+        type: integer
+      inline:
+        description: true when the browser can show it in place
+        type: boolean
+      name:
+        type: string
+      type:
+        type: string
+      url:
+        type: string
+    type: object
   github_com_kev1nandreas_go-rest-api-template_src_modules_attachment_dto.UploadTicket:
     properties:
       content_type:
@@ -1371,6 +1393,95 @@ definitions:
         type: string
     type: object
   github_com_kev1nandreas_go-rest-api-template_src_modules_attendance_dto.UploadTicketRequest:
+    properties:
+      name:
+        maxLength: 100
+        type: string
+      size:
+        type: integer
+    required:
+    - name
+    - size
+    type: object
+  github_com_kev1nandreas_go-rest-api-template_src_modules_feedback_dto.SubmitRequest:
+    properties:
+      delivery_rating:
+        description: '1-5: how well the tutor delivered the material, how interactive,
+          and wanting to learn with them again.'
+        maximum: 5
+        minimum: 1
+        type: integer
+      email:
+        maxLength: 100
+        type: string
+      interactive_rating:
+        maximum: 5
+        minimum: 1
+        type: integer
+      learn_again_rating:
+        maximum: 5
+        minimum: 1
+        type: integer
+      message:
+        description: 'Message: impressions and advice for the tutor.'
+        maxLength: 2000
+        type: string
+      unclear_topics:
+        description: 'UnclearTopics: what the student did not understand and wants
+          covered next.'
+        maxLength: 2000
+        type: string
+    required:
+    - delivery_rating
+    - email
+    - interactive_rating
+    - learn_again_rating
+    - message
+    - unclear_topics
+    type: object
+  github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.DownloadResponse:
+    properties:
+      content_type:
+        type: string
+      expires_in:
+        type: integer
+      inline:
+        type: boolean
+      name:
+        type: string
+      url:
+        type: string
+    type: object
+  github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.SubmitRequest:
+    properties:
+      answer:
+        maxLength: 10000
+        type: string
+      file:
+        allOf:
+        - $ref: '#/definitions/dto.SubmittedFile'
+        description: |-
+          File is a newly uploaded file. KeepFile keeps the file of the current submission
+          when File is empty; with neither, the submission ends up without a file.
+      keep_file:
+        type: boolean
+    type: object
+  github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicket:
+    properties:
+      content_type:
+        type: string
+      expires_in:
+        type: integer
+      fields:
+        additionalProperties:
+          type: string
+        type: object
+      key:
+        type: string
+      upload_url:
+        type: string
+    type: object
+  github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicketRequest:
     properties:
       name:
         maxLength: 100
@@ -1602,7 +1713,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/dto.DownloadResponse'
+            $ref: '#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_attachment_dto.DownloadResponse'
         "403":
           description: Forbidden
           schema:
@@ -2701,19 +2812,21 @@ paths:
     post:
       consumes:
       - application/json
-      description: The submitting user is taken from the JWT.
+      description: Students only. Creates the caller's submission, or replaces it
+        when one exists and the tutor allows editing. Fails after the meeting's homework
+        deadline.
       parameters:
       - description: Meeting ID
         in: path
         name: id
         required: true
         type: string
-      - description: Create submission
+      - description: Answer and/or file
         in: body
         name: input
         required: true
         schema:
-          $ref: '#/definitions/dto.CreateSubmissionRequest'
+          $ref: '#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.SubmitRequest'
       produces:
       - application/json
       responses:
@@ -2725,13 +2838,47 @@ paths:
           description: Bad Request
           schema:
             type: string
+        "403":
+          description: Locked, editing disabled or not a student
+          schema:
+            type: string
         "404":
           description: Meeting not found
           schema:
             type: string
       security:
       - JwtAuth: []
-      summary: Add a submission to a meeting
+      summary: Submit homework for a meeting
+      tags:
+      - submission
+  /meetings/{id}/submissions/upload-url:
+    post:
+      consumes:
+      - application/json
+      description: Students only, while the deadline is open and the tutor allows
+        a file. Send the file to upload_url, then submit with its key.
+      parameters:
+      - description: Meeting ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: File name and size
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicketRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.UploadTicket'
+      security:
+      - JwtAuth: []
+      summary: Get a ticket to upload the file of a submission
       tags:
       - submission
   /notifications/{id}:
@@ -3125,7 +3272,7 @@ paths:
         name: input
         required: true
         schema:
-          $ref: '#/definitions/dto.SubmitRequest'
+          $ref: '#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_feedback_dto.SubmitRequest'
       produces:
       - application/json
       responses:
@@ -3488,6 +3635,30 @@ paths:
       security:
       - JwtAuth: []
       summary: Delete a submission by ID
+      tags:
+      - submission
+  /submissions/{id}/download:
+    get:
+      parameters:
+      - description: Submission ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Open in the browser when possible
+        in: query
+        name: inline
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_kev1nandreas_go-rest-api-template_src_modules_submission_dto.DownloadResponse'
+      security:
+      - JwtAuth: []
+      summary: Get a link to a submission's file
       tags:
       - submission
   /submissions/{id}/grade:

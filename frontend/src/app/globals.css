@@ -3,6 +3,15 @@
 
 /* Tailwind v4 gives buttons the default cursor; everything clickable shows a pointer. */
 @layer base {
+	/* Long unbroken text (a URL, a name with no spaces) wraps instead of pushing the page
+	   wider. "anywhere" also lowers the min-content width, so flex/grid children can shrink.
+	   Table cells are left alone: tables scroll sideways instead. */
+	:where(p, h1, h2, h3, h4, h5, h6, li, dt, dd, label, a, span):not(
+			:where(table *)
+		) {
+		overflow-wrap: anywhere;
+	}
+
 	button:not(:disabled),
 	[role="button"]:not([aria-disabled="true"]),
 	summary,

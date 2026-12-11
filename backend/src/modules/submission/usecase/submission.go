@@ -1,13 +1,18 @@
 package usecase
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	attachmentDTO "github.com/kev1nandreas/go-rest-api-template/src/modules/attachment/dto"
 	"github.com/kev1nandreas/go-rest-api-template/src/modules/submission/dto"
 	"github.com/kev1nandreas/go-rest-api-template/src/modules/submission/entity"
 	"github.com/kev1nandreas/go-rest-api-template/src/modules/submission/repository"
+	"github.com/kev1nandreas/go-rest-api-template/src/shared/objstore"
 	"github.com/kev1nandreas/go-rest-api-template/src/shared/pagination"
 	"gorm.io/gorm"
 )
@@ -17,14 +22,42 @@ var (
 	ErrSubmissionNotFound = errors.New("submission not found")
 	ErrForbidden          = errors.New("only the owner can delete this submission")
 	ErrGradeForbidden     = errors.New("only a tutor can grade submissions")
+	ErrNotAllowed         = errors.New("only students enrolled in this tutorial can submit homework")
+	ErrNoHomework         = errors.New("this meeting has no homework")
+	ErrLocked             = errors.New("the deadline has passed, submissions are locked")
+	ErrEditDisabled       = errors.New("the tutor does not allow changing a submission once it is made")
+	ErrBadRequest         = errors.New("bad request")
+	// ErrStorage means the file storage could not be reached or refused the check.
+	ErrStorage = errors.New("file storage unavailable")
 )
 
-type submissionUsecase struct {
-	repo repository.SubmissionRepository
+// MaxFileBytes is the largest file a student can submit.
+const MaxFileBytes = 50 << 20
+
+// ObjectStore is the file storage (MinIO).
+type ObjectStore interface {
+	PresignedPost(ctx context.Context, key, contentType string, maxBytes int64) (url string, fields map[string]string, err error)
+	StatSize(ctx context.Context, key string) (int64, error)
+	PresignedDownload(ctx context.Context, key, filename, contentType string, inline bool) (url string, err error)
+	Remove(ctx context.Context, key string) error
 }
 
-func NewSubmissionUsecase(repo repository.SubmissionRepository) SubmissionUsecase {
-	return &submissionUsecase{repo: repo}
+type submissionUsecase struct {
+	repo        repository.SubmissionRepository
+	store       ObjectStore
+	uploadTTL   time.Duration
+	downloadTTL time.Duration
+	now         func() time.Time // replaced in tests
+}
+
+func NewSubmissionUsecase(repo repository.SubmissionRepository, store ObjectStore, uploadTTL, downloadTTL time.Duration) SubmissionUsecase {
+	return &submissionUsecase{repo: repo, store: store, uploadTTL: uploadTTL, downloadTTL: downloadTTL, now: time.Now}
+}
+
+// keyPrefix is where one student's files for a meeting live. It sits under meetings/<id>/,
+// so deleting the meeting removes them with the other files.
+func keyPrefix(meetingID, userID uuid.UUID) string {
+	return "meetings/" + meetingID.String() + "/submissions/" + userID.String() + "/"
 }
 
 func (u *submissionUsecase) existingMeeting(meetingID string) (uuid.UUID, error) {
@@ -120,26 +153,216 @@ func (u *submissionUsecase) Grade(id string, callerID uuid.UUID, role string, re
 	return &resp, nil
 }
 
-func (u *submissionUsecase) Create(meetingID string, callerID uuid.UUID, req dto.CreateSubmissionRequest) (*dto.SubmissionResponse, error) {
-	id, err := u.existingMeeting(meetingID)
+// openMeeting loads the homework rules and checks that the caller, a student of the
+// tutorial, may submit to it right now. It returns the caller's current submission (nil
+// when there is none) so the caller can apply the edit rule.
+func (u *submissionUsecase) openMeeting(meetingID string, callerID uuid.UUID, role string) (*repository.MeetingInfo, *entity.Submission, error) {
+	id, err := uuid.Parse(meetingID)
+	if err != nil {
+		return nil, nil, ErrMeetingNotFound
+	}
+	info, err := u.repo.MeetingInfo(id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, ErrMeetingNotFound
+		}
+		return nil, nil, err
+	}
+	if role != "student" {
+		return nil, nil, ErrNotAllowed
+	}
+	ok, err := u.repo.IsAcceptedStudent(info.TutorialID, callerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ok {
+		return nil, nil, ErrMeetingNotFound
+	}
+	if !info.HasHomework {
+		return nil, nil, ErrNoHomework
+	}
+	if u.locked(info) {
+		return nil, nil, ErrLocked
+	}
+
+	existing, err := u.repo.FindByMeetingAndUser(id, callerID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return info, nil, nil
+		}
+		return nil, nil, err
+	}
+	if !info.AllowEdit {
+		return nil, nil, ErrEditDisabled
+	}
+	return info, existing, nil
+}
+
+func (u *submissionUsecase) locked(info *repository.MeetingInfo) bool {
+	return info.Deadline != nil && u.now().After(*info.Deadline)
+}
+
+func (u *submissionUsecase) PrepareUpload(ctx context.Context, meetingID string, callerID uuid.UUID, role string, req dto.UploadTicketRequest) (*dto.UploadTicket, error) {
+	info, _, err := u.openMeeting(meetingID, callerID, role)
+	if err != nil {
+		return nil, err
+	}
+	if !info.AllowFile {
+		return nil, fmt.Errorf("%w: this homework does not take a file", ErrBadRequest)
+	}
+	contentType, err := attachmentDTO.ContentTypeFor(attachmentDTO.TypeOther, req.Name)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrBadRequest, err)
+	}
+	if req.Size > MaxFileBytes {
+		return nil, fmt.Errorf("%w: the file can be at most %d MB", ErrBadRequest, MaxFileBytes>>20)
+	}
+
+	key := keyPrefix(info.ID, callerID) + uuid.NewString() + attachmentDTO.Ext(req.Name)
+	postURL, fields, err := u.store.PresignedPost(ctx, key, contentType, MaxFileBytes)
+	if err != nil {
+		return nil, err
+	}
+	return &dto.UploadTicket{
+		UploadURL:   postURL,
+		Fields:      fields,
+		Key:         key,
+		ContentType: contentType,
+		ExpiresIn:   int(u.uploadTTL.Seconds()),
+	}, nil
+}
+
+// Submit creates the caller's submission or, when it exists, replaces it.
+func (u *submissionUsecase) Submit(ctx context.Context, meetingID string, callerID uuid.UUID, role string, req dto.SubmitRequest) (*dto.SubmissionResponse, error) {
+	info, existing, err := u.openMeeting(meetingID, callerID, role)
 	if err != nil {
 		return nil, err
 	}
 
-	submission := &entity.Submission{
-		MeetingID: id,
-		UserID:    callerID,
-		Answer:    req.Answer,
-		Files:     req.Files,
+	answer := strings.TrimSpace(req.Answer)
+	if answer != "" && !info.AllowText {
+		return nil, fmt.Errorf("%w: this homework does not take a text answer", ErrBadRequest)
 	}
-	if err := u.repo.Create(submission); err != nil {
+
+	// work out the file: a new one, the one already saved, or none
+	var file *entity.Submission // only the File* fields are used
+	switch {
+	case req.File != nil:
+		if !info.AllowFile {
+			return nil, fmt.Errorf("%w: this homework does not take a file", ErrBadRequest)
+		}
+		if existing != nil && existing.FileKey == req.File.Key {
+			file = existing
+			break
+		}
+		file, err = u.checkUpload(ctx, info.ID, callerID, *req.File)
+		if err != nil {
+			return nil, err
+		}
+	case req.KeepFile && existing != nil && existing.FileKey != "" && info.AllowFile:
+		file = existing
+	}
+
+	if answer == "" && file == nil {
+		return nil, fmt.Errorf("%w: add an answer or a file", ErrBadRequest)
+	}
+
+	oldKey := ""
+	if existing != nil {
+		oldKey = existing.FileKey
+	}
+	sub := existing
+	if sub == nil {
+		sub = &entity.Submission{MeetingID: info.ID, UserID: callerID}
+	}
+	sub.Answer = answer
+	if file != nil {
+		sub.FileKey, sub.FileName, sub.FileContentType, sub.FileSize = file.FileKey, file.FileName, file.FileContentType, file.FileSize
+	} else {
+		sub.FileKey, sub.FileName, sub.FileContentType, sub.FileSize = "", "", "", 0
+	}
+
+	if existing == nil {
+		err = u.repo.Create(sub)
+	} else {
+		// a changed answer is no longer the one that was graded
+		sub.Grade, sub.GradedAt, sub.Feedback = nil, nil, ""
+		err = u.repo.Update(sub)
+	}
+	if err != nil {
 		return nil, err
 	}
-	resp := dto.ToSubmissionResponse(*submission)
+
+	if oldKey != "" && oldKey != sub.FileKey {
+		_ = u.store.Remove(ctx, oldKey) // best effort: the row no longer points at it
+	}
+	resp := dto.ToSubmissionResponse(*sub)
 	return &resp, nil
 }
 
-func (u *submissionUsecase) Delete(id string, callerID uuid.UUID) error {
+// checkUpload makes sure the key is one of this student's own and the file is really in storage.
+func (u *submissionUsecase) checkUpload(ctx context.Context, meetingID, userID uuid.UUID, in dto.SubmittedFile) (*entity.Submission, error) {
+	if !strings.HasPrefix(in.Key, keyPrefix(meetingID, userID)) || strings.Contains(in.Key, "..") {
+		return nil, fmt.Errorf("%w: invalid file key", ErrBadRequest)
+	}
+	contentType, err := attachmentDTO.ContentTypeFor(attachmentDTO.TypeOther, in.Key)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrBadRequest, err)
+	}
+	size, err := objstore.StatWithRetry(ctx, u.store.StatSize, in.Key)
+	if err != nil {
+		if errors.Is(err, objstore.ErrNotFound) {
+			return nil, fmt.Errorf("%w: the file was not uploaded", ErrBadRequest)
+		}
+		return nil, fmt.Errorf("could not check the file, please try again: %w", ErrStorage)
+	}
+	if size > MaxFileBytes {
+		_ = u.store.Remove(ctx, in.Key)
+		return nil, fmt.Errorf("%w: the file is too large", ErrBadRequest)
+	}
+	return &entity.Submission{FileKey: in.Key, FileName: in.Name, FileContentType: contentType, FileSize: size}, nil
+}
+
+// Download gives a short-lived link to a submission's file: its owner, the tutor of the
+// meeting's tutorial, or an admin.
+func (u *submissionUsecase) Download(ctx context.Context, id string, callerID uuid.UUID, role string, wantInline bool) (*dto.DownloadResponse, error) {
+	sid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, ErrSubmissionNotFound
+	}
+	sub, err := u.repo.FindByID(sid)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrSubmissionNotFound
+		}
+		return nil, err
+	}
+	switch role {
+	case "admin":
+	case "tutor":
+		if err := u.ensureTutorOwns(sub.MeetingID, callerID); err != nil {
+			return nil, ErrSubmissionNotFound
+		}
+	default:
+		if sub.UserID != callerID {
+			return nil, ErrSubmissionNotFound
+		}
+	}
+	if sub.FileKey == "" {
+		return nil, ErrSubmissionNotFound
+	}
+
+	inline := wantInline && attachmentDTO.CanOpenInline(sub.FileContentType)
+	link, err := u.store.PresignedDownload(ctx, sub.FileKey, sub.FileName, sub.FileContentType, inline)
+	if err != nil {
+		return nil, err
+	}
+	return &dto.DownloadResponse{URL: link, Name: sub.FileName, ContentType: sub.FileContentType, Inline: inline, ExpiresIn: int(u.downloadTTL.Seconds())}, nil
+}
+
+// Delete withdraws a submission. Only its owner, and only while the deadline is open and
+// the tutor allows changes (otherwise delete-and-redo would get around both).
+func (u *submissionUsecase) Delete(ctx context.Context, id string, callerID uuid.UUID) error {
 	sid, err := uuid.Parse(id)
 	if err != nil {
 		return ErrSubmissionNotFound
@@ -156,5 +379,21 @@ func (u *submissionUsecase) Delete(id string, callerID uuid.UUID) error {
 	if submission.UserID != callerID {
 		return ErrForbidden
 	}
-	return u.repo.Delete(submission)
+	info, err := u.repo.MeetingInfo(submission.MeetingID)
+	if err != nil {
+		return err
+	}
+	if u.locked(info) {
+		return ErrLocked
+	}
+	if !info.AllowEdit {
+		return ErrEditDisabled
+	}
+	if err := u.repo.Delete(submission); err != nil {
+		return err
+	}
+	if submission.FileKey != "" {
+		_ = u.store.Remove(ctx, submission.FileKey)
+	}
+	return nil
 }

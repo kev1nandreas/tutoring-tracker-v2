@@ -15,6 +15,11 @@ export type Submission = {
 	answer: string;
 	/** Links to the student's files, separated by commas, spaces or new lines. */
 	files: string;
+	/** An uploaded file; fetch a link with `fetchSubmissionDownload`. */
+	has_file: boolean;
+	file_name: string;
+	file_content_type: string;
+	file_size: number;
 	/** 0-100, null until graded. */
 	grade: number | null;
 	feedback: string;

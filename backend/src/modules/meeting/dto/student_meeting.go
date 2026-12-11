@@ -14,31 +14,42 @@ import (
 // recording is only a YouTube video id, so the client can embed it but never
 // receives (or opens) the raw link.
 type StudentMeeting struct {
-	ID           uuid.UUID `json:"id"`
-	TutorialID   uuid.UUID `json:"tutorial_id"`
-	Title        string    `json:"title"`
-	Date         time.Time `json:"date"`
-	TimeStart    time.Time `json:"time_start"`
-	TimeEnd      time.Time `json:"time_end"`
-	IsDone       bool      `json:"is_done"`
-	HasHomework  bool      `json:"has_homework"`
-	TextHomework string    `json:"text_homework"`
+	ID                uuid.UUID  `json:"id"`
+	TutorialID        uuid.UUID  `json:"tutorial_id"`
+	Title             string     `json:"title"`
+	Date              time.Time  `json:"date"`
+	TimeStart         time.Time  `json:"time_start"`
+	TimeEnd           time.Time  `json:"time_end"`
+	IsDone            bool       `json:"is_done"`
+	HasHomework       bool       `json:"has_homework"`
+	TextHomework      string     `json:"text_homework"`
+	HomeworkDeadline  *time.Time `json:"homework_deadline"`
+	HomeworkAllowText bool       `json:"homework_allow_text"`
+	HomeworkAllowFile bool       `json:"homework_allow_file"`
+	HomeworkAllowEdit bool       `json:"homework_allow_edit"`
+	// HomeworkLocked is true once the deadline has passed.
+	HomeworkLocked bool `json:"homework_locked"`
 	// VideoID is the 11-character YouTube id, or empty when there is no valid recording.
 	VideoID string `json:"video_id"`
 }
 
 func ToStudentMeeting(m entity.Meeting) StudentMeeting {
 	return StudentMeeting{
-		ID:           m.ID,
-		TutorialID:   m.TutorialID,
-		Title:        m.Title,
-		Date:         m.Date,
-		TimeStart:    m.TimeStart,
-		TimeEnd:      m.TimeEnd,
-		IsDone:       m.IsDone,
-		HasHomework:  m.HasHomework,
-		TextHomework: m.TextHomework,
-		VideoID:      YouTubeID(m.YoutubeLink),
+		ID:                m.ID,
+		TutorialID:        m.TutorialID,
+		Title:             m.Title,
+		Date:              m.Date,
+		TimeStart:         m.TimeStart,
+		TimeEnd:           m.TimeEnd,
+		IsDone:            m.IsDone,
+		HasHomework:       m.HasHomework,
+		TextHomework:      m.TextHomework,
+		HomeworkDeadline:  m.HomeworkDeadline,
+		HomeworkAllowText: m.HomeworkAllowText,
+		HomeworkAllowFile: m.HomeworkAllowFile,
+		HomeworkAllowEdit: m.HomeworkAllowEdit,
+		HomeworkLocked:    m.HomeworkDeadline != nil && time.Now().After(*m.HomeworkDeadline),
+		VideoID:           YouTubeID(m.YoutubeLink),
 	}
 }
 

@@ -4,12 +4,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FileText, Pencil } from "lucide-react";
 import * as React from "react";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
+import toast from "react-hot-toast";
 import Button from "@/components/button/Button";
 import Input from "@/components/form/Input";
 import LabelText from "@/components/form/LabelText";
 import TextArea from "@/components/form/TextArea";
 import clsxm from "@/lib/clsxm";
-import { getInitials } from "@/lib/helper";
+import { formatBytes, getInitials } from "@/lib/helper";
+import { fetchSubmissionDownload } from "@/services/api/main/submission";
 import {
 	fileLinks,
 	type GradeFormValues,
@@ -32,6 +34,35 @@ const gradeTone = (g: number) =>
 		: g >= 50
 			? "bg-amber-50 text-amber-700"
 			: "bg-red-50 text-red-700";
+
+function UploadedFile({ submission }: { submission: Submission }) {
+	const [busy, setBusy] = React.useState(false);
+	const open = async () => {
+		setBusy(true);
+		try {
+			const link = await fetchSubmissionDownload(submission.id, true);
+			window.open(link.url, "_blank", "noopener,noreferrer");
+		} catch (e) {
+			toast.error(e instanceof Error ? e.message : "Could not open the file.");
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<button
+			type="button"
+			onClick={open}
+			disabled={busy}
+			className="inline-flex max-w-full items-center gap-1.5 text-sm text-brand-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60"
+		>
+			<FileText size={14} aria-hidden className="shrink-0" />
+			<span className="truncate">{submission.file_name}</span>
+			<span className="shrink-0 text-xs text-gray-500">
+				({formatBytes(submission.file_size)})
+			</span>
+		</button>
+	);
+}
 
 /** One student's submission: what they sent, and the tutor's grade and feedback. */
 export default function SubmissionCard({
@@ -104,6 +135,12 @@ export default function SubmissionCard({
 				<p className="mt-3 whitespace-pre-wrap rounded-lg bg-gray-50 px-3 py-2.5 text-sm leading-relaxed text-gray-700">
 					{submission.answer}
 				</p>
+			)}
+
+			{submission.has_file && (
+				<div className="mt-3">
+					<UploadedFile submission={submission} />
+				</div>
 			)}
 
 			{links.length > 0 && (

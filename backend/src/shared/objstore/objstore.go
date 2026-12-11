@@ -17,7 +17,7 @@ type Stat func(ctx context.Context, key string) (int64, error)
 // a moment to be visible through a proxy, so "not found" is only believed after the last
 // try. Any other error (storage unreachable, denied, ...) is returned as is, straight away.
 func StatWithRetry(ctx context.Context, stat Stat, key string) (int64, error) {
-	const attempts = 3
+	const attempts = 6
 	var lastErr error
 	for i := 0; i < attempts; i++ {
 		size, err := stat(ctx, key)

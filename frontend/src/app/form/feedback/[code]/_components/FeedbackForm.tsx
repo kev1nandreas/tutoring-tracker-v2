@@ -266,7 +266,7 @@ export default function FeedbackForm({
 				<Typography weight="semibold" className="text-lg text-gray-900">
 					{t.closed}
 				</Typography>
-				<p className="mt-1 text-sm text-gray-500">
+				<p className="mt-1 text-sm break-words text-gray-500">
 					{info.data.tutorial_name} {t.closedHint}
 				</p>
 			</Card>,
@@ -318,7 +318,7 @@ export default function FeedbackForm({
 				<Typography
 					as="h1"
 					weight="bold"
-					className="mt-1 text-3xl leading-tight text-brand-950"
+					className="mt-1 text-2xl leading-tight break-words text-brand-950 sm:text-3xl"
 				>
 					{info.data.tutorial_name}
 				</Typography>

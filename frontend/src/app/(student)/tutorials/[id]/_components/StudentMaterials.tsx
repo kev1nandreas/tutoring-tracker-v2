@@ -16,7 +16,7 @@ export default function StudentMaterials({ meetingId }: { meetingId: string }) {
 
 	if (isError) {
 		return (
-			<p className="text-sm text-gray-400">
+			<p className="text-sm break-words text-gray-400">
 				{error.message || "Could not load the files."}
 			</p>
 		);

@@ -27,7 +27,7 @@ export default function StudentAttendance({
 	if (isLoading) return <p className="text-sm text-gray-400">Loading…</p>;
 	if (isError)
 		return (
-			<p className="text-sm text-gray-400">
+			<p className="text-sm break-words text-gray-400">
 				{error.message || "Could not load your attendance."}
 			</p>
 		);

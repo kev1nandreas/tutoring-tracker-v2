@@ -22,6 +22,7 @@ import {
 	type Meeting,
 	type MeetingFormValues,
 	meetingFormSchema,
+	toLocalInput,
 } from "@/types/meeting";
 import {
 	useCreateMeetingMutation,
@@ -45,6 +46,10 @@ const emptyValues = (): MeetingFormValues => ({
 	marks: "",
 	has_homework: false,
 	text_homework: "",
+	homework_deadline: "",
+	homework_allow_text: true,
+	homework_allow_file: false,
+	homework_allow_edit: true,
 	is_done: false,
 });
 
@@ -57,6 +62,10 @@ const toFormValues = (m: Meeting): MeetingFormValues => ({
 	marks: m.marks ?? "",
 	has_homework: m.has_homework,
 	text_homework: m.text_homework ?? "",
+	homework_deadline: toLocalInput(m.homework_deadline),
+	homework_allow_text: m.homework_allow_text,
+	homework_allow_file: m.homework_allow_file,
+	homework_allow_edit: m.homework_allow_edit,
 	is_done: m.is_done,
 });
 
@@ -75,7 +84,11 @@ export default function MeetingFormDialog({
 	});
 
 	// Start from the current values each time the dialog opens.
-	const { reset, control } = methods;
+	const {
+		reset,
+		control,
+		formState: { errors },
+	} = methods;
 	React.useEffect(() => {
 		if (isOpen) reset(meeting ? toFormValues(meeting) : emptyValues());
 	}, [isOpen, meeting, reset]);
@@ -89,10 +102,7 @@ export default function MeetingFormDialog({
 	const mutation = isEdit ? update : create;
 
 	const onSubmit: SubmitHandler<MeetingFormValues> = (data) =>
-		mutation.mutate({
-			...data,
-			text_homework: data.has_homework ? data.text_homework : "",
-		});
+		mutation.mutate(data);
 
 	return (
 		<Dialog
@@ -184,6 +194,39 @@ export default function MeetingFormDialog({
 										rows={3}
 										maxLength={255}
 										placeholder="What should students do?"
+									/>
+								</div>
+							)}
+							{hasHomework && (
+								<div className="flex flex-col gap-3 rounded-lg bg-gray-50 px-3 py-3">
+									<div>
+										<LabelText labelTextClasname="mb-1.5 font-semibold">
+											Deadline (optional)
+										</LabelText>
+										<Input id="homework_deadline" type="datetime-local" />
+										<p className="mt-1 text-xs text-gray-500">
+											After this time submissions are locked. Leave empty for no
+											deadline.
+										</p>
+									</div>
+									<SwitchInput
+										id="homework_allow_text"
+										label="Students can answer with text"
+									/>
+									<SwitchInput
+										id="homework_allow_file"
+										label="Students can upload a file"
+										helperText="One file per student."
+									/>
+									{errors.homework_allow_text && (
+										<p className="text-xs text-red-600">
+											{errors.homework_allow_text.message}
+										</p>
+									)}
+									<SwitchInput
+										id="homework_allow_edit"
+										label="Students can edit their answer"
+										helperText="When off, a submission is final once sent."
 									/>
 								</div>
 							)}

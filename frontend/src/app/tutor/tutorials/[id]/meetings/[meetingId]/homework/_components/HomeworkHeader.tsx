@@ -47,7 +47,7 @@ export default function HomeworkHeader({
 			<Typography
 				as="h1"
 				weight="bold"
-				className="mt-1 text-3xl leading-tight text-brand-950"
+				className="mt-1 text-2xl leading-tight break-words text-brand-950 sm:text-3xl"
 			>
 				{meeting.title}
 			</Typography>

@@ -17,6 +17,11 @@ type CreateMeetingRequest struct {
 	Marks        string         `json:"marks"`
 	HasHomework  bool           `json:"has_homework"`
 	TextHomework string         `json:"text_homework"`
+	// Homework rules. Deadline is an RFC 3339 timestamp, empty for none.
+	HomeworkDeadline  string `json:"homework_deadline"`
+	HomeworkAllowText *bool  `json:"homework_allow_text"` // default true
+	HomeworkAllowFile *bool  `json:"homework_allow_file"` // default false
+	HomeworkAllowEdit *bool  `json:"homework_allow_edit"` // default true
 }
 
 type UpdateMeetingRequest struct {
@@ -29,4 +34,9 @@ type UpdateMeetingRequest struct {
 	Marks        *string         `json:"marks"`
 	HasHomework  *bool           `json:"has_homework"`
 	TextHomework *string         `json:"text_homework"`
+	// HomeworkDeadline: RFC 3339 timestamp to set, empty string to remove, absent to keep.
+	HomeworkDeadline  *string `json:"homework_deadline"`
+	HomeworkAllowText *bool   `json:"homework_allow_text"`
+	HomeworkAllowFile *bool   `json:"homework_allow_file"`
+	HomeworkAllowEdit *bool   `json:"homework_allow_edit"`
 }

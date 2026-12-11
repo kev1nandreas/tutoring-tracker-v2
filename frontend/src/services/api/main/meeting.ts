@@ -2,7 +2,11 @@ import { ApiError } from "@/lib/errors";
 import { del, get, post, put } from "@/services/api/main/call";
 import { MAIN_ENDPOINT } from "@/services/api/main/endpoint";
 import type { MainResponse } from "@/types/api";
-import type { Meeting, MeetingFormValues } from "@/types/meeting";
+import {
+	type Meeting,
+	type MeetingFormValues,
+	toMeetingPayload,
+} from "@/types/meeting";
 
 export async function createMeeting(
 	tutorialId: string,
@@ -11,7 +15,7 @@ export async function createMeeting(
 	const { OK, Kind, StatusCode } = await post<MainResponse<Meeting>>(
 		MAIN_ENDPOINT.Meeting.Create,
 		{
-			...data,
+			...toMeetingPayload(data),
 			tutorial_id: tutorialId,
 		},
 	);
@@ -29,7 +33,7 @@ export async function createMeeting(
 export async function updateMeeting(id: string, data: MeetingFormValues) {
 	const { OK, Kind, StatusCode } = await put<MainResponse<Meeting>>(
 		MAIN_ENDPOINT.Meeting.Detail(id),
-		data,
+		toMeetingPayload(data),
 	);
 	const response = Kind as MainResponse<Meeting>;
 

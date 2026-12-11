@@ -96,7 +96,7 @@ export default function MeetingDetailDrawer({
 									Scheduled
 								</span>
 							)}
-							<h2 className="mt-2 text-xl font-bold leading-snug text-brand-950">
+							<h2 className="mt-2 text-xl font-bold leading-snug break-words text-brand-950">
 								{meeting.title}
 							</h2>
 						</div>

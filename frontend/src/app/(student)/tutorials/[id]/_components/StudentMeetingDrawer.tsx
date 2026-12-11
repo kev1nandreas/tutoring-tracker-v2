@@ -12,8 +12,10 @@ import {
 	Video,
 	X,
 } from "lucide-react";
+import Link from "next/link";
 import Button from "@/components/button/Button";
 import { formatTimeRange, timeOf } from "@/lib/helper";
+import { studentHomeworkPath } from "@/shared/path";
 import type { StudentMeeting } from "@/types/student-meeting";
 import StudentAttendance from "./StudentAttendance";
 import StudentMaterials from "./StudentMaterials";
@@ -54,7 +56,7 @@ function Section({
 	);
 }
 
-/** Side panel with the details of one meeting. Read-only. */
+/** Side panel with the details of one meeting; the student can submit homework here. */
 export default function StudentMeetingDrawer({
 	meeting,
 	onClose,
@@ -122,10 +124,18 @@ export default function StudentMeetingDrawer({
 
 						<Section icon={NotebookPen} title="Homework">
 							{meeting.has_homework ? (
-								<p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700">
-									{meeting.text_homework ||
-										"There is homework, but no instructions were added yet."}
-								</p>
+								<>
+									<p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700">
+										{meeting.text_homework ||
+											"There is homework, but no instructions were added yet."}
+									</p>
+									<Link
+										href={studentHomeworkPath(meeting.tutorial_id, meeting.id)}
+										className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+									>
+										<NotebookPen size={14} aria-hidden /> Open homework
+									</Link>
+								</>
 							) : (
 								<p className="text-sm text-gray-400">
 									No homework for this meeting.

@@ -10,6 +10,12 @@ export type StudentMeeting = {
 	is_done: boolean;
 	has_homework: boolean;
 	text_homework: string;
+	homework_deadline: string | null;
+	homework_allow_text: boolean;
+	homework_allow_file: boolean;
+	homework_allow_edit: boolean;
+	/** True once the deadline has passed (as the server saw it). */
+	homework_locked: boolean;
 	/** YouTube video id of the recording, or empty. The raw link is never sent. */
 	video_id: string;
 };

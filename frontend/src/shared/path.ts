@@ -39,6 +39,10 @@ export const tutorialFeedbackPath = (tutorialId: string) =>
 export const homeworkPath = (tutorialId: string, meetingId: string) =>
 	`${PATH.TUTORIALS}/${tutorialId}/meetings/${meetingId}/homework`;
 
+/** A student's page to answer the homework of one meeting. */
+export const studentHomeworkPath = (tutorialId: string, meetingId: string) =>
+	`${PATH.STUDENT_TUTORIALS}/${tutorialId}/meetings/${meetingId}/homework`;
+
 /** Attendance (who checked in with a photo) of one meeting. */
 export const attendancePath = (tutorialId: string, meetingId: string) =>
 	`${PATH.TUTORIALS}/${tutorialId}/meetings/${meetingId}/attendance`;

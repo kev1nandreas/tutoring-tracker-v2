@@ -63,12 +63,16 @@ export const MAIN_ENDPOINT = {
 	},
 	Submission: {
 		Grade: (id: string) => `/v1/submissions/${id}/grade`,
+		Detail: (id: string) => `/v1/submissions/${id}`,
+		Download: (id: string) => `/v1/submissions/${id}/download`,
 	},
 	Meeting: {
 		Create: "/v1/meetings",
 		ImportTemplate: "/v1/schedule-import/template",
 		Detail: (id: string) => `/v1/meetings/${id}`,
 		Submissions: (id: string) => `/v1/meetings/${id}/submissions`,
+		SubmissionUploadUrl: (id: string) =>
+			`/v1/meetings/${id}/submissions/upload-url`,
 	},
 	Dashboard: {
 		Tutor: "/v1/dashboard/tutor",

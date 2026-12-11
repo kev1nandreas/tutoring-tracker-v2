@@ -12,6 +12,12 @@ export type Meeting = {
 	marks: string;
 	has_homework: boolean;
 	text_homework: string;
+	/** ISO timestamp, or null for no deadline. After it, submissions are locked. */
+	homework_deadline: string | null;
+	homework_allow_text: boolean;
+	homework_allow_file: boolean;
+	/** May a student change or withdraw a submission once made. */
+	homework_allow_edit: boolean;
 	created_at: string;
 	updated_at: string;
 };
@@ -36,8 +42,20 @@ export const meetingFormSchema = z
 		marks: z.string().max(255, "At most 255 characters"),
 		has_homework: z.boolean(),
 		text_homework: z.string().max(255, "At most 255 characters"),
+		/** Local "YYYY-MM-DDTHH:mm" from a datetime-local input; empty for no deadline. */
+		homework_deadline: z.string(),
+		homework_allow_text: z.boolean(),
+		homework_allow_file: z.boolean(),
+		homework_allow_edit: z.boolean(),
 		is_done: z.boolean(),
 	})
+	.refine(
+		(d) => !d.has_homework || d.homework_allow_text || d.homework_allow_file,
+		{
+			path: ["homework_allow_text"],
+			message: "Allow a text answer, a file, or both",
+		},
+	)
 	.refine(
 		(d) =>
 			!HHMM.test(d.time_start) ||
@@ -50,3 +68,21 @@ export const meetingFormSchema = z
 	);
 
 export type MeetingFormValues = z.infer<typeof meetingFormSchema>;
+
+/** The body the API takes: the deadline as an ISO timestamp, empty for none. */
+export const toMeetingPayload = (v: MeetingFormValues) => ({
+	...v,
+	text_homework: v.has_homework ? v.text_homework : "",
+	homework_deadline:
+		v.has_homework && v.homework_deadline
+			? new Date(v.homework_deadline).toISOString()
+			: "",
+});
+
+/** ISO timestamp -> value for a datetime-local input, in the browser's time zone. */
+export const toLocalInput = (iso: string | null) => {
+	if (!iso) return "";
+	const d = new Date(iso);
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};

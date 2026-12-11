@@ -22,11 +22,16 @@ type SubmissionResponse struct {
 	User      *SubmissionUser `json:"user,omitempty"`
 	Answer    string          `json:"answer"`
 	Files     string          `json:"files"`
-	Grade     *int            `json:"grade"`
-	Feedback  string          `json:"feedback"`
-	GradedAt  *time.Time      `json:"graded_at"`
-	CreatedAt time.Time       `json:"created_at"`
-	UpdatedAt time.Time       `json:"updated_at"`
+	// HasFile is true when a file was uploaded; FileName/FileSize describe it.
+	HasFile         bool       `json:"has_file"`
+	FileName        string     `json:"file_name"`
+	FileContentType string     `json:"file_content_type"`
+	FileSize        int64      `json:"file_size"`
+	Grade           *int       `json:"grade"`
+	Feedback        string     `json:"feedback"`
+	GradedAt        *time.Time `json:"graded_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 // ToSubmissionResponse maps an entity; user info is included when User is preloaded.
@@ -37,6 +42,12 @@ func ToSubmissionResponse(s entity.Submission) SubmissionResponse {
 		UserID:    s.UserID,
 		Answer:    s.Answer,
 		Files:     s.Files,
+
+		HasFile:         s.FileKey != "",
+		FileName:        s.FileName,
+		FileContentType: s.FileContentType,
+		FileSize:        s.FileSize,
+
 		Grade:     s.Grade,
 		Feedback:  s.Feedback,
 		GradedAt:  s.GradedAt,

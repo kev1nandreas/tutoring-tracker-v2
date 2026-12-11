@@ -34,6 +34,9 @@ func (a storeAdapter) PresignedDownload(ctx context.Context, key, filename, cont
 
 func (a storeAdapter) Remove(ctx context.Context, key string) error { return a.s.Remove(ctx, key) }
 
+// NewObjectStore wraps the MinIO storage for modules that keep files in it.
+func NewObjectStore(storage *factory.Storage) usecase.ObjectStore { return storeAdapter{storage} }
+
 func NewAttachmentUsecase(db *gorm.DB, notifier usecase.MaterialNotifier, storage *factory.Storage) usecase.AttachmentUsecase {
 	repo := repository.NewAttachmentPostgresRepository(db)
 	return usecase.NewAttachmentUsecase(repo, notifier, storeAdapter{storage}, storage.UploadExpiry, storage.DownloadExpiry)

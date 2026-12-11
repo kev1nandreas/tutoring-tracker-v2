@@ -120,6 +120,13 @@ func (s *Storage) StatSize(ctx context.Context, objectKey string) (int64, error)
 		if resp.Code == "NoSuchKey" || resp.Code == "NotFound" || resp.StatusCode == 404 {
 			return 0, objstore.ErrNotFound
 		}
+		// Without list permission, MinIO answers 403 (not 404) for a key that is missing or
+		// not visible yet, such as a file uploaded a moment ago. Treat it as "not found" so
+		// the caller retries; a really missing permission still ends as "not uploaded".
+		if resp.Code == "AccessDenied" || resp.StatusCode == 403 {
+			log.Printf("storage: stat %q in bucket %q denied, treating as not found yet: %v", objectKey, s.bucket, err)
+			return 0, objstore.ErrNotFound
+		}
 		log.Printf("storage: stat %q in bucket %q failed: code=%q status=%d: %v", objectKey, s.bucket, resp.Code, resp.StatusCode, err)
 		return 0, fmt.Errorf("storage unavailable: %w", err)
 	}
