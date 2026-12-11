@@ -352,7 +352,7 @@ func (u *submissionUsecase) Download(ctx context.Context, id string, callerID uu
 		return nil, ErrSubmissionNotFound
 	}
 
-	inline := wantInline && attachmentDTO.CanOpenInline(sub.FileContentType)
+	inline := attachmentDTO.CanOpenInline(sub.FileContentType) // files always open in the browser, never download
 	link, err := u.store.PresignedDownload(ctx, sub.FileKey, sub.FileName, sub.FileContentType, inline)
 	if err != nil {
 		return nil, err

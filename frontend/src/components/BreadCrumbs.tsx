@@ -19,15 +19,16 @@ export default function BreadCrumbs({ breadcrumbs }: BreadCrumbsProps) {
 				return (
 					<li
 						key={breadcrumb.redirect}
-						className={`inline-flex items-center ${isLast ? "min-w-0" : "shrink-0"}`}
+						className={`inline-flex min-w-0 items-center ${isLast ? "" : "max-w-[45%] shrink-0 sm:max-w-xs"}`}
 					>
 						{breadcrumb.isClickable ? (
 							<Link
 								className={
 									isLast
-										? "flex min-w-0 items-center truncate text-primary-active font-medium hover:text-primary-hover"
-										: "flex items-center text-gray-500 hover:text-primary-hover focus:outline-none focus:text-primary-focus"
+										? "block min-w-0 truncate text-primary-active font-medium hover:text-primary-hover"
+										: "block min-w-0 truncate text-gray-500 hover:text-primary-hover focus:outline-none focus:text-primary-focus"
 								}
+								title={breadcrumb.name}
 								href={breadcrumb.redirect}
 							>
 								{breadcrumb.name}
@@ -36,9 +37,10 @@ export default function BreadCrumbs({ breadcrumbs }: BreadCrumbsProps) {
 							<span
 								className={
 									isLast
-										? "flex min-w-0 items-center truncate text-primary-active font-medium"
-										: "flex items-center text-gray-500"
+										? "block min-w-0 truncate text-primary-active font-medium"
+										: "block min-w-0 truncate text-gray-500"
 								}
+								title={breadcrumb.name}
 							>
 								{breadcrumb.name}
 							</span>

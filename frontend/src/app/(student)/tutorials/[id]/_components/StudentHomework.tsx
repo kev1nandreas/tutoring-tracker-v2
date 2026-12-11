@@ -6,6 +6,7 @@ import * as React from "react";
 import toast from "react-hot-toast";
 import Button from "@/components/button/Button";
 import { formatBytes } from "@/lib/helper";
+import { openInNewTab } from "@/lib/openInTab";
 import { uploadToStorage } from "@/lib/uploadToStorage";
 import {
 	deleteSubmission,
@@ -45,8 +46,9 @@ function SavedFile({ submission }: { submission: Submission }) {
 	const open = async () => {
 		setBusy(true);
 		try {
-			const link = await fetchSubmissionDownload(submission.id, true);
-			window.open(link.url, "_blank", "noopener,noreferrer");
+			await openInNewTab(
+				async () => (await fetchSubmissionDownload(submission.id, true)).url,
+			);
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : "Could not open the file.");
 		} finally {

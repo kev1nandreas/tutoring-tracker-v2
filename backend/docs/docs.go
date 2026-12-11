@@ -309,7 +309,7 @@ const docTemplate = `{
                         "JwtAuth": []
                     }
                 ],
-                "description": "Same access as listing the files. With ?inline=true, images, video and PDF are returned to be shown in the browser; everything else is a download.",
+                "description": "Same access as listing the files. The link always opens the file in the browser (inline), never as a forced download.",
                 "produces": [
                     "application/json"
                 ],

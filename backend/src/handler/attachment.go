@@ -124,7 +124,7 @@ func (h *AttachmentHandler) CompleteUploads(c *gin.Context) {
 
 // DownloadAttachment godoc
 // @Summary Get a short-lived link to open or download a file
-// @Description Same access as listing the files. With ?inline=true, images, video and PDF are returned to be shown in the browser; everything else is a download.
+// @Description Same access as listing the files. The link always opens the file in the browser (inline), never as a forced download.
 // @Tags attachment
 // @Security JwtAuth
 // @Produce json

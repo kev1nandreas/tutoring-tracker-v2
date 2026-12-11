@@ -236,7 +236,7 @@ func (u *attachmentUsecase) DownloadURL(ctx context.Context, id string, callerID
 		return resp, nil
 	}
 
-	inline := wantInline && dto.CanOpenInline(a.ContentType)
+	inline := dto.CanOpenInline(a.ContentType) // files always open in the browser, never download
 	link, err := u.store.PresignedDownload(ctx, a.Link, a.Name, a.ContentType, inline)
 	if err != nil {
 		return nil, err

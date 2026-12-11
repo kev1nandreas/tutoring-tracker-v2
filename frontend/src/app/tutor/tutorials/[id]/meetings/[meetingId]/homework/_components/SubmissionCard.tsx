@@ -11,6 +11,7 @@ import LabelText from "@/components/form/LabelText";
 import TextArea from "@/components/form/TextArea";
 import clsxm from "@/lib/clsxm";
 import { formatBytes, getInitials } from "@/lib/helper";
+import { openInNewTab } from "@/lib/openInTab";
 import { fetchSubmissionDownload } from "@/services/api/main/submission";
 import {
 	fileLinks,
@@ -40,8 +41,9 @@ function UploadedFile({ submission }: { submission: Submission }) {
 	const open = async () => {
 		setBusy(true);
 		try {
-			const link = await fetchSubmissionDownload(submission.id, true);
-			window.open(link.url, "_blank", "noopener,noreferrer");
+			await openInNewTab(
+				async () => (await fetchSubmissionDownload(submission.id, true)).url,
+			);
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : "Could not open the file.");
 		} finally {

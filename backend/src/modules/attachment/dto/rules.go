@@ -103,10 +103,9 @@ func ContentTypeFor(attachmentType, fileName string) (string, error) {
 	return ct, nil
 }
 
-// CanOpenInline reports whether a stored content type is safe and useful to show in
-// the browser (images, video, PDF). Everything else is served as a download.
-func CanOpenInline(contentType string) bool {
-	return strings.HasPrefix(contentType, "image/") ||
-		strings.HasPrefix(contentType, "video/") ||
-		contentType == "application/pdf"
-}
+// CanOpenInline reports whether a stored file is served to be opened in the browser
+// rather than downloaded. It is always true: files are never forced to download. This is
+// safe because the content type is picked by the server from a fixed list (never by the
+// client), and web-page types (html, svg, js) are blocked at upload. A type the browser
+// cannot show, such as a presentation, is still saved by the browser itself.
+func CanOpenInline(string) bool { return true }

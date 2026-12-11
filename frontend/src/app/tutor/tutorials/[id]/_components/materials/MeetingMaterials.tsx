@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Trash2, Upload } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import * as React from "react";
 import AttachmentIcon from "@/components/attachments/AttachmentIcon";
 import { useAttachmentOpener } from "@/components/attachments/useAttachmentOpener";
@@ -18,7 +18,7 @@ type Props = { meetingId: string; meetingTitle: string };
 export default function MeetingMaterials({ meetingId, meetingTitle }: Props) {
 	const { data, isLoading, isError, error, refetch } =
 		useMeetingAttachments(meetingId);
-	const { open, download, busyId, viewer } = useAttachmentOpener();
+	const { open, busyId } = useAttachmentOpener();
 	const remove = useDeleteAttachment(meetingId);
 	const [isUploadOpen, setIsUploadOpen] = React.useState(false);
 	const [toDelete, setToDelete] = React.useState<Attachment | null>(null);
@@ -77,15 +77,6 @@ export default function MeetingMaterials({ meetingId, meetingTitle }: Props) {
 								</div>
 								<button
 									type="button"
-									onClick={() => download(a)}
-									disabled={busyId === a.id}
-									aria-label={`Download ${a.name}`}
-									className="shrink-0 rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60"
-								>
-									<Download size={16} aria-hidden />
-								</button>
-								<button
-									type="button"
 									onClick={() => setToDelete(a)}
 									aria-label={`Delete ${a.name}`}
 									className="shrink-0 rounded-md p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-brand-600"
@@ -113,7 +104,6 @@ export default function MeetingMaterials({ meetingId, meetingTitle }: Props) {
 				confirmVariant="red"
 				onConfirm={() => toDelete && remove.mutate(toDelete.id)}
 			/>
-			{viewer}
 		</div>
 	);
 }
