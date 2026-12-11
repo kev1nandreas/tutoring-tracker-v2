@@ -74,3 +74,33 @@ export async function deleteMeeting(id: string) {
 		);
 	}
 }
+
+export type HomeworkSettingsPatch = Partial<{
+	/** ISO timestamp, or "" to remove the deadline. */
+	homework_deadline: string;
+	homework_allow_text: boolean;
+	homework_allow_file: boolean;
+	homework_allow_edit: boolean;
+}>;
+
+/** Change only the homework rules of a meeting (the API takes partial updates). */
+export async function updateHomeworkSettings(
+	id: string,
+	patch: HomeworkSettingsPatch,
+) {
+	const { OK, Kind, StatusCode } = await put<MainResponse<Meeting>>(
+		MAIN_ENDPOINT.Meeting.Detail(id),
+		patch,
+	);
+	const response = Kind as MainResponse<Meeting>;
+
+	if (!OK) {
+		throw new ApiError(
+			response?.error ||
+				response?.message ||
+				"Failed to save the homework settings.",
+			StatusCode,
+		);
+	}
+	return response.data;
+}

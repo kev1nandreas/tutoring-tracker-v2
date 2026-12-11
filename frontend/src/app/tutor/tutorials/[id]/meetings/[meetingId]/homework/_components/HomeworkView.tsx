@@ -12,6 +12,7 @@ import { useTutorialStudents } from "../../../../_hooks/useTutorialStudents";
 import { useMeetingQuery } from "../_hooks/useMeetingQuery";
 import { useMeetingSubmissions } from "../_hooks/useMeetingSubmissions";
 import HomeworkHeader from "./HomeworkHeader";
+import HomeworkSettingsCard from "./HomeworkSettingsCard";
 import NotSubmittedList from "./NotSubmittedList";
 import SubmissionCard from "./SubmissionCard";
 
@@ -146,7 +147,7 @@ export default function HomeworkView({ tutorialId, meetingId }: Props) {
 				average={average}
 			/>
 
-			<div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+			<div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_300px_300px]">
 				<section
 					aria-label="Submissions"
 					className="flex min-w-0 flex-col gap-3"
@@ -181,7 +182,11 @@ export default function HomeworkView({ tutorialId, meetingId }: Props) {
 					)}
 				</section>
 
-				<aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+				<aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20">
+					<HomeworkSettingsCard meeting={m} />
+				</aside>
+
+				<aside className="flex min-w-0 flex-col gap-4 lg:col-span-2 xl:sticky xl:top-20 xl:col-span-1">
 					<section className="rounded-xl border border-gray-200 bg-white">
 						<h2 className="border-b border-gray-100 px-5 py-4 text-base font-semibold text-gray-900">
 							Instructions
