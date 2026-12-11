@@ -3,17 +3,21 @@
 import {
 	BookOpen,
 	ChevronDown,
-	ChevronLeft,
-	ChevronRight,
 	LayoutGrid,
+	LogOut,
+	MessageSquareText,
+	PanelLeftClose,
+	PanelLeftOpen,
+	Search,
 	Settings,
 	ShieldCheck,
+	Timer,
 	UserCheck,
 	Users,
 	Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import useAuthStore from "@/app/stores/useAuthStore";
@@ -26,83 +30,133 @@ import type { Role } from "@/types/user";
 
 type NavItem = {
 	name: string;
-	icon: React.ReactNode;
-	path?: string;
+	icon: React.ComponentType<{ className?: string }>;
+	path: string;
 	description?: string;
 	/** Shows the pending-request count as a badge. */
 	badge?: "pending";
 	/** Active only on this exact path (a parent route such as /tutor). */
 	exact?: boolean;
-	subItems?: { name: string; path: string; description?: string }[];
 	/** Only these roles see the entry; everyone when omitted. */
 	roles?: Role[];
 };
 
-// Add your sidebar entries here. Use `subItems` for a collapsible group.
-const NAV_ITEMS: NavItem[] = [
+type NavGroup = {
+	/** Section title; a group without one has no header and is always open. */
+	title?: string;
+	items: NavItem[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
 	{
-		name: "Dashboard",
-		icon: <LayoutGrid className="w-5 h-5" />,
-		path: PATH.DASHBOARD,
-		description: "Overview",
-		exact: true,
+		items: [
+			{
+				name: "Dashboard",
+				icon: LayoutGrid,
+				path: PATH.DASHBOARD,
+				description: "Overview",
+				exact: true,
+			},
+		],
 	},
 	{
-		name: "Tutorials",
-		icon: <BookOpen className="w-5 h-5" />,
-		path: PATH.TUTORIALS,
-		description: "Your tutorials",
+		title: "Teaching",
+		items: [
+			{
+				name: "Tutorials",
+				icon: BookOpen,
+				path: PATH.TUTORIALS,
+				description: "Your tutorials",
+			},
+			{
+				name: "Students",
+				icon: Users,
+				path: PATH.STUDENTS,
+				description: "All your students",
+			},
+			{
+				name: "Pending validation",
+				icon: UserCheck,
+				path: PATH.PENDING_VALIDATION,
+				description: "Students waiting for approval",
+				badge: "pending",
+			},
+			{
+				name: "Feedback",
+				icon: MessageSquareText,
+				path: PATH.TUTOR_FEEDBACK,
+				description: "What students said",
+			},
+			{
+				name: "Payments",
+				icon: Wallet,
+				path: PATH.PAYMENTS,
+				description: "Payments and income",
+			},
+		],
 	},
 	{
-		name: "Students",
-		icon: <Users className="w-5 h-5" />,
-		path: PATH.STUDENTS,
-		description: "All your students",
+		title: "Admin",
+		items: [
+			{
+				name: "Users",
+				icon: ShieldCheck,
+				path: PATH.USERS,
+				description: "Every registered user",
+				roles: ["admin"],
+			},
+			{
+				name: "Jobs",
+				icon: Timer,
+				path: PATH.JOBS,
+				description: "Background job runs",
+				roles: ["admin"],
+			},
+		],
 	},
 	{
-		name: "Pending validation",
-		icon: <UserCheck className="w-5 h-5" />,
-		path: PATH.PENDING_VALIDATION,
-		description: "Students waiting for approval",
-		badge: "pending",
-	},
-	{
-		name: "Payments",
-		icon: <Wallet className="w-5 h-5" />,
-		path: PATH.PAYMENTS,
-		description: "Payments and income",
-	},
-	{
-		name: "Users",
-		icon: <ShieldCheck className="w-5 h-5" />,
-		path: PATH.USERS,
-		description: "Every registered user",
-		roles: ["admin"],
-	},
-	{
-		name: "Settings",
-		icon: <Settings className="w-5 h-5" />,
-		path: PATH.TUTOR_SETTINGS,
-		description: "Profile and email",
+		items: [
+			{
+				name: "Settings",
+				icon: Settings,
+				path: PATH.TUTOR_SETTINGS,
+				description: "Profile and email",
+			},
+		],
 	},
 ];
+
+const ROLE_LABEL: Record<string, string> = {
+	admin: "Administrator",
+	tutor: "Tutor",
+	student: "Student",
+};
 
 const AppSidebar: React.FC = () => {
 	const { isExpanded, isMobileOpen, isHovered, setIsHovered, toggleSidebar } =
 		useSidebar();
-	const { user } = useAuthStore();
+	const user = useAuthStore((s) => s.user);
+	const logout = useAuthStore((s) => s.logout);
+	const router = useRouter();
 	const pathname = usePathname();
-
-	const navItems = NAV_ITEMS.filter(
-		(item) => !item.roles || (user?.role && item.roles.includes(user.role)),
-	);
 	const { data: pendingCount = 0 } = usePendingCount();
 
-	const [openSubmenu, setOpenSubmenu] = useState<number | null>(null);
-	const [subMenuHeight, setSubMenuHeight] = useState<Record<number, number>>(
-		{},
-	);
-	const subMenuRefs = useRef<Record<number, HTMLDivElement | null>>({});
+	const [query, setQuery] = useState("");
+	const [closed, setClosed] = useState<Record<string, boolean>>({});
+	const searchRef = useRef<HTMLInputElement>(null);
+
+	const showLabel = isExpanded || isHovered || isMobileOpen;
+	const term = query.trim().toLowerCase();
+
+	// groups the user may see, and (while searching) only the entries that match
+	const groups = NAV_GROUPS.map((g) => ({
+		...g,
+		items: g.items.filter(
+			(item) =>
+				(!item.roles || (user?.role && item.roles.includes(user.role))) &&
+				(!term || item.name.toLowerCase().includes(term)),
+		),
+	})).filter((g) => g.items.length > 0);
 
 	const isActive = useCallback(
 		(path: string, exact = false) =>
@@ -110,42 +164,29 @@ const AppSidebar: React.FC = () => {
 		[pathname],
 	);
 
-	const showLabel = isExpanded || isHovered || isMobileOpen;
+	// Cmd/Ctrl+K jumps to the search box
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+				e.preventDefault();
+				searchRef.current?.focus();
+			}
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, []);
 
-	const handleSubmenuToggle = (index: number) => {
-		setOpenSubmenu((prev) => (prev === index ? null : index));
+	const handleLogout = () => {
+		logout();
+		router.push(PATH.LOGIN);
 	};
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: "Intentional"
-	useEffect(() => {
-		let submenuMatched = false;
-		navItems.forEach((nav, index) => {
-			nav.subItems?.forEach((subItem) => {
-				if (isActive(subItem.path)) {
-					setOpenSubmenu(index);
-					submenuMatched = true;
-				}
-			});
-		});
-
-		if (!submenuMatched) {
-			setOpenSubmenu(null);
-		}
-	}, [pathname, isActive]);
-
-	useEffect(() => {
-		if (openSubmenu !== null && subMenuRefs.current[openSubmenu]) {
-			setSubMenuHeight((prev) => ({
-				...prev,
-				[openSubmenu]: subMenuRefs.current[openSubmenu]?.scrollHeight || 0,
-			}));
-		}
-	}, [openSubmenu]);
+	const name = user?.name ?? "User";
 
 	return (
 		<aside
 			className={clsxm(
-				"fixed flex flex-col bg-linear-to-b from-brand-700 via-brand-800 to-brand-950 p-5 text-white transition-all duration-300 ease-in-out z-999 lg:translate-x-0",
+				"fixed z-999 bg-gray-50 p-3 transition-all duration-300 ease-in-out lg:translate-x-0",
 				isMobileOpen ? "h-[calc(100vh-3.25rem)]" : "h-screen",
 				isExpanded || isMobileOpen || isHovered ? "w-70" : "w-22.5",
 				isMobileOpen ? "translate-x-0 mt-13" : "-translate-x-full",
@@ -153,173 +194,230 @@ const AppSidebar: React.FC = () => {
 			onMouseEnter={() => !isExpanded && setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 		>
-			<button
-				type="button"
-				onClick={toggleSidebar}
-				aria-label="Toggle sidebar width"
-				className="absolute z-9999 -right-4 top-8 hidden h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-brand-700 shadow-md lg:flex cursor-pointer"
-			>
-				{showLabel ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
-			</button>
-
-			<div className="relative z-10 flex min-h-0 flex-1 flex-col">
-				<Link
-					href={PATH.DASHBOARD}
-					className={clsxm(
-						"mb-8 flex items-center gap-2.5",
-						!showLabel && "justify-center",
-					)}
-				>
-					<NextImage
-						src="/logo/logo-white.svg"
-						alt="Logo"
-						width={40}
-						height={40}
-						serverStaticImg
-						className="w-10 shrink-0"
-					/>
-					{showLabel && (
-						<span className="whitespace-nowrap text-lg font-bold tracking-wide text-white">
-							Tutoring Tracker
-						</span>
-					)}
-				</Link>
-
-				<nav className="min-h-0 flex-1 overflow-y-auto no-scrollbar">
-					<ul className="flex flex-col gap-1.5">
-						{navItems.map((nav, index) => (
-							<li key={nav.name}>
-								{nav.subItems ? (
-									<button
-										type="button"
-										onClick={() => handleSubmenuToggle(index)}
-										title={nav.description}
-										className={clsxm(
-											"relative flex w-full items-center gap-3 rounded-lg py-2.5 text-sm font-medium transition-colors duration-150",
-											showLabel ? "px-3" : "justify-center px-0",
-											"text-white/75 hover:bg-white/10 hover:text-white",
-										)}
-									>
-										{nav.icon}
-										{showLabel && (
-											<span className="whitespace-nowrap">{nav.name}</span>
-										)}
-										{showLabel && (
-											<ChevronDown
-												className={clsxm(
-													"ml-auto h-4 w-4 shrink-0 text-white/60 transition-transform duration-200",
-													openSubmenu === index && "rotate-180",
-												)}
-											/>
-										)}
-									</button>
-								) : (
-									nav.path && (
-										<Link
-											href={nav.path}
-											title={nav.description}
-											className={clsxm(
-												"relative flex items-center gap-3 rounded-lg py-2.5 text-sm font-medium transition-colors duration-150",
-												showLabel ? "px-3" : "justify-center px-0",
-												isActive(nav.path, nav.exact)
-													? "bg-white text-brand-700 shadow-sm"
-													: "text-white/75 hover:bg-white/10 hover:text-white",
-											)}
-										>
-											{nav.icon}
-											{showLabel && (
-												<span className="whitespace-nowrap">{nav.name}</span>
-											)}
-											{nav.badge === "pending" && pendingCount > 0 && (
-												<span
-													className={clsxm(
-														"flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white",
-														showLabel
-															? "ml-auto"
-															: "absolute right-1 top-1 h-4 min-w-4 px-1 text-[10px]",
-													)}
-												>
-													{pendingCount > 99 ? "99+" : pendingCount}
-												</span>
-											)}
-										</Link>
-									)
-								)}
-								{nav.subItems && showLabel && (
-									<div
-										ref={(el) => {
-											subMenuRefs.current[index] = el;
-										}}
-										className="overflow-hidden transition-all duration-300 ease-in-out"
-										style={{
-											height:
-												openSubmenu === index
-													? `${subMenuHeight[index] ?? 0}px`
-													: "0px",
-										}}
-									>
-										<ul className="ml-9 mt-1 space-y-1">
-											{nav.subItems.map((subItem) => (
-												<li key={subItem.name}>
-													<Link
-														href={subItem.path}
-														title={subItem.description}
-														className={clsxm(
-															"relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150",
-															isActive(subItem.path)
-																? "bg-white/15 text-white"
-																: "text-white/65 hover:bg-white/10 hover:text-white",
-														)}
-													>
-														{subItem.name}
-													</Link>
-												</li>
-											))}
-										</ul>
-									</div>
-								)}
-							</li>
-						))}
-					</ul>
-				</nav>
-			</div>
-
-			<div className="relative z-10 border-t border-white/15 pt-4">
+			<div className="flex h-full min-h-0 flex-col rounded-2xl border border-gray-200 bg-white shadow-sm">
+				{/* workspace header */}
 				<div
 					className={clsxm(
-						"flex w-full items-center gap-3 rounded-lg p-2",
-						!showLabel && "justify-center",
+						"flex items-center gap-2.5 p-3",
+						!showLabel && "flex-col",
 					)}
 				>
-					<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-semibold">
-						{(user?.name ?? "User").charAt(0).toUpperCase()}
-					</span>
-					{showLabel && (
-						<div className="min-w-0 flex-1 text-left">
-							<p className="truncate text-sm font-semibold">
-								{user?.name ?? "User"}
-							</p>
-							<p className="truncate text-xs text-white/60">
-								{user?.role ?? "Member"}
-							</p>
-						</div>
+					<Link
+						href={PATH.DASHBOARD}
+						className={clsxm(
+							"flex min-w-0 flex-1 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-brand-600",
+							!showLabel && "flex-none justify-center",
+						)}
+					>
+						<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-700">
+							<NextImage
+								src="/logo/logo-white.svg"
+								alt="Tutoring Tracker"
+								width={24}
+								height={24}
+								serverStaticImg
+								className="w-6"
+							/>
+						</span>
+						{showLabel && (
+							<span className="min-w-0">
+								<span className="block truncate text-sm font-semibold text-gray-900">
+									Tutoring Tracker
+								</span>
+								<span className="block truncate text-xs text-brand-700">
+									{ROLE_LABEL[user?.role ?? ""] ?? "Member"}
+								</span>
+							</span>
+						)}
+					</Link>
+					<button
+						type="button"
+						onClick={toggleSidebar}
+						aria-label="Toggle sidebar width"
+						className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-brand-600 lg:flex"
+					>
+						{isExpanded ? (
+							<PanelLeftClose size={16} aria-hidden />
+						) : (
+							<PanelLeftOpen size={16} aria-hidden />
+						)}
+					</button>
+				</div>
+
+				{/* search */}
+				<div className="px-3 pb-2">
+					{showLabel ? (
+						<label className="flex h-10 items-center gap-2 rounded-lg bg-gray-50 px-3 text-sm text-gray-500 ring-1 ring-gray-100 focus-within:ring-2 focus-within:ring-brand-600">
+							<Search size={16} aria-hidden className="shrink-0" />
+							<input
+								ref={searchRef}
+								type="search"
+								value={query}
+								onChange={(e) => setQuery(e.target.value)}
+								placeholder="Search"
+								aria-label="Search the menu"
+								className="min-w-0 flex-1 bg-transparent text-gray-900 outline-none placeholder:text-gray-500"
+							/>
+							<kbd className="hidden shrink-0 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-500 sm:block">
+								⌘K
+							</kbd>
+						</label>
+					) : (
+						<button
+							type="button"
+							onClick={toggleSidebar}
+							aria-label="Search the menu"
+							className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-gray-50 text-gray-500 ring-1 ring-gray-100 hover:text-gray-800"
+						>
+							<Search size={16} aria-hidden />
+						</button>
 					)}
 				</div>
-			</div>
 
-			{/* clipped to the sidebar; the toggle button sits on the edge, so the aside itself cannot clip */}
-			<div
-				aria-hidden
-				className="pointer-events-none absolute inset-0 overflow-hidden"
-			>
-				<NextImage
-					src="/logo/logo-white.svg"
-					alt=""
-					width={600}
-					height={600}
-					serverStaticImg
-					className="absolute -bottom-12 -left-14 w-96 max-w-none select-none opacity-10 -rotate-12"
-				/>
+				{/* navigation */}
+				<nav
+					aria-label="Main"
+					className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 no-scrollbar"
+				>
+					{groups.length === 0 && showLabel && (
+						<p className="px-3 py-6 text-center text-sm text-gray-400">
+							Nothing matches "{query.trim()}".
+						</p>
+					)}
+					{groups.map((group, gi) => {
+						const key = group.title ?? `group-${gi}`;
+						const open = !group.title || !showLabel || term || !closed[key];
+						return (
+							<div key={key} className={clsxm(gi > 0 && "mt-3")}>
+								{group.title && showLabel && (
+									<button
+										type="button"
+										onClick={() => setClosed((c) => ({ ...c, [key]: !c[key] }))}
+										aria-expanded={Boolean(open)}
+										className="mb-1 flex w-full items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-brand-600"
+									>
+										<ChevronDown
+											size={14}
+											aria-hidden
+											className={clsxm(
+												"transition-transform duration-300 ease-out motion-reduce:transition-none",
+												!open && "-rotate-90",
+											)}
+										/>
+										{group.title}
+									</button>
+								)}
+								{!showLabel && gi > 0 && (
+									<hr className="mx-3 mb-3 border-gray-100" />
+								)}
+								{/* grid rows 0fr -> 1fr animates the height without measuring it */}
+								<div
+									className={clsxm(
+										"grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+										open
+											? "grid-rows-[1fr] opacity-100"
+											: "grid-rows-[0fr] opacity-0",
+									)}
+									inert={!open}
+								>
+									<ul className="flex min-h-0 flex-col gap-0.5 overflow-hidden">
+										{group.items.map((nav) => {
+											const active = isActive(nav.path, nav.exact);
+											const Icon = nav.icon;
+											return (
+												<li key={nav.name}>
+													<Link
+														href={nav.path}
+														title={nav.description}
+														aria-current={active ? "page" : undefined}
+														className={clsxm(
+															"relative flex items-center gap-3 rounded-lg py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-brand-600",
+															showLabel ? "px-3" : "justify-center px-0",
+															active
+																? "bg-gray-100 font-semibold text-gray-900"
+																: "font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900",
+														)}
+													>
+														<Icon
+															className={clsxm(
+																"h-[18px] w-[18px] shrink-0",
+																active ? "text-brand-700" : "text-gray-500",
+															)}
+														/>
+														{showLabel && (
+															<span className="min-w-0 flex-1 truncate">
+																{nav.name}
+															</span>
+														)}
+														{nav.badge === "pending" && pendingCount > 0 && (
+															<span
+																className={clsxm(
+																	"flex h-5 min-w-5 items-center justify-center rounded-md bg-gray-100 px-1.5 text-xs font-semibold text-gray-700",
+																	!showLabel &&
+																		"absolute right-1 top-0.5 h-4 min-w-4 bg-red-500 px-1 text-[10px] text-white",
+																)}
+															>
+																{pendingCount > 99 ? "99+" : pendingCount}
+															</span>
+														)}
+													</Link>
+												</li>
+											);
+										})}
+									</ul>
+								</div>
+							</div>
+						);
+					})}
+				</nav>
+
+				{/* attention card */}
+				{showLabel && pendingCount > 0 && (
+					<div className="mx-3 mb-3 rounded-xl bg-brand-50/70 p-3 ring-1 ring-brand-100">
+						<p className="text-sm font-semibold text-gray-900">
+							{pendingCount}{" "}
+							{pendingCount === 1 ? "student is" : "students are"} waiting
+						</p>
+						<p className="mt-0.5 text-xs leading-relaxed text-gray-600">
+							Enrollment requests need your approval before students can join.
+						</p>
+						<Link
+							href={PATH.PENDING_VALIDATION}
+							className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-brand-600"
+						>
+							Review →
+						</Link>
+					</div>
+				)}
+
+				{/* signed-in user */}
+				<div
+					className={clsxm(
+						"flex items-center gap-2.5 border-t border-gray-100 p-3",
+						!showLabel && "flex-col",
+					)}
+				>
+					<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white">
+						{name.charAt(0).toUpperCase()}
+					</span>
+					{showLabel && (
+						<div className="min-w-0 flex-1">
+							<p className="truncate text-sm font-semibold text-gray-900">
+								{name}
+							</p>
+							<p className="truncate text-xs text-gray-500">{user?.email}</p>
+						</div>
+					)}
+					<button
+						type="button"
+						onClick={handleLogout}
+						aria-label="Log out"
+						title="Log out"
+						className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-brand-600"
+					>
+						<LogOut size={16} aria-hidden />
+					</button>
+				</div>
 			</div>
 		</aside>
 	);

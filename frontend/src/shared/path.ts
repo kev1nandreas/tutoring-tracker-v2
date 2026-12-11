@@ -11,6 +11,8 @@ export const PATH = {
 	PENDING_VALIDATION: "/tutor/pending-validation",
 	STUDENTS: "/tutor/students",
 	USERS: "/tutor/users",
+	TUTOR_FEEDBACK: "/tutor/feedback",
+	JOBS: "/tutor/jobs",
 	PAYMENTS: "/tutor/payments",
 	SETTINGS: "/settings",
 	TUTOR_SETTINGS: "/tutor/settings",

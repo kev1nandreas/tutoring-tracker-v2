@@ -1919,6 +1919,10 @@ paths:
             items:
               $ref: '#/definitions/entity.Job'
             type: array
+        "403":
+          description: Not an admin
+          schema:
+            type: string
       summary: List jobs with pagination
       tags:
       - job

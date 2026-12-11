@@ -75,6 +75,9 @@ export const MAIN_ENDPOINT = {
 		SubmissionUploadUrl: (id: string) =>
 			`/v1/meetings/${id}/submissions/upload-url`,
 	},
+	Job: {
+		List: "/v1/jobs",
+	},
 	Dashboard: {
 		Tutor: "/v1/dashboard/tutor",
 		Student: "/v1/dashboard/student",

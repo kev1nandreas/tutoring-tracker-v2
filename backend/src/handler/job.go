@@ -29,8 +29,12 @@ func NewJobHandler(uc usecase.JobUsecase) *JobHandler {
 // @Param sort query string false "Sort column"
 // @Param order query string false "asc or desc"
 // @Success 200 {array} entity.Job
+// @Failure 403 {string} string "Not an admin"
 // @Router /jobs [get]
 func (h *JobHandler) FindJobs(c *gin.Context) {
+	if !adminOnly(c) {
+		return
+	}
 	params := pagination.ParseParams(c)
 
 	items, meta, err := h.usecase.FindAll(params)
@@ -51,6 +55,9 @@ func (h *JobHandler) FindJobs(c *gin.Context) {
 // @Failure 404 {string} string "Not found"
 // @Router /jobs/{id} [get]
 func (h *JobHandler) FindJob(c *gin.Context) {
+	if !adminOnly(c) {
+		return
+	}
 	item, err := h.usecase.FindByID(c.Param("id"))
 	if err != nil {
 		h.notFoundOrError(c, err)
@@ -66,4 +73,13 @@ func (h *JobHandler) notFoundOrError(c *gin.Context, err error) {
 		return
 	}
 	response.NewErrorResponse(http.StatusInternalServerError, "Failed to process job", err.Error()).Send(c)
+}
+
+// adminOnly answers 403 unless the caller is an admin: job logs are system information.
+func adminOnly(c *gin.Context) bool {
+	if c.GetString("role") != "admin" {
+		response.NewErrorResponse(http.StatusForbidden, "Forbidden", "only admins can see jobs").Send(c)
+		return false
+	}
+	return true
 }

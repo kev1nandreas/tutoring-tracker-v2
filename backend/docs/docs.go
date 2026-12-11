@@ -623,6 +623,12 @@ const docTemplate = `{
                                 "$ref": "#/definitions/entity.Job"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "Not an admin",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             }
